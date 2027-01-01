@@ -21,7 +21,17 @@ import {
 
 const choose = async (name: string) => {
   fireEvent.click(await screen.findByRole("button", { name: "Boards" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name }));
+  if (["Duplicate", "Rename", "Delete"].includes(name)) {
+    const current = await screen.findByRole("button", { current: true });
+    fireEvent.click(
+      within(current.closest("li")!).getByRole("button", {
+        name: /Actions for/,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  } else {
+    fireEvent.click(await screen.findByRole("button", { name }));
+  }
 };
 
 const submit = async (action: string, name: string) => {
@@ -69,7 +79,7 @@ describe("Local boards", () => {
     await submit("Create", "Ideas");
     await expectScene();
     const second = UI.createElement("ellipse", { size: 80 }).id;
-    await choose("Duplicate board");
+    await choose("Duplicate");
     await submit("Duplicate", "Draft");
     await expectScene(second);
     const third = UI.createElement("diamond", { size: 90 }).id;
@@ -79,14 +89,14 @@ describe("Local boards", () => {
     await expectScene(first);
     await choose("Draft");
     await expectScene(second, third);
-    await choose("Rename board");
+    await choose("Rename");
     await submit("Rename", "Final");
     LocalData.flushSave();
     app.unmount();
     sessionStorage.clear();
     await render(<ExcalidrawApp />);
     await expectScene(second, third);
-    await choose("Delete board");
+    await choose("Delete");
     const confirmation = screen.getByText(/Delete “Final”/);
     expect(confirmation).toBeVisible();
     fireEvent.click(

@@ -25,9 +25,9 @@ See [local performance measurements](scripts/stats/local-performance.md) for the
 
 ## Work with boards
 
-Open **Boards** using the four squares next to the main menu in the upper left. Your existing drawing appears as **Board 1**. Choose a board to open it, or select **New board** to start a blank drawing.
+Open **Boards** next to the main menu in the upper left. Your existing drawing appears as **Board 1**. Browse the thumbnails or search by name, then select a board to open it. Choose **+ New** to start a blank drawing.
 
-Use **Duplicate board** to try a variation without changing the original. Rename and delete actions apply to the active board, marked with a check. Deleting a board requires confirmation and cannot be undone. The last board cannot be deleted.
+Use the three dots beside any board to rename, duplicate or delete it. A check marks the active board. Deleting a board requires confirmation and cannot be undone. The last board cannot be deleted.
 
 Each tab remembers its own board when you reload. Open a new tab to resume the last board you used. Switching boards starts a fresh undo history. The library is shared across boards.
 

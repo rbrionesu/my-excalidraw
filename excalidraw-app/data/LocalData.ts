@@ -36,6 +36,21 @@ import { updateBrowserStateVersion } from "./tabSync";
 
 const filesStore = createStore("files-db", "files-store");
 
+export const readLocalFiles = async (ids: FileId[]): Promise<BinaryFiles> => {
+  const files: BinaryFiles = {};
+  if (ids.length) {
+    for (const file of await getMany<BinaryFileData | undefined>(
+      ids,
+      filesStore,
+    )) {
+      if (file) {
+        files[file.id] = file;
+      }
+    }
+  }
+  return files;
+};
+
 export const localStorageQuotaExceededAtom = atom(false);
 
 class LocalFileManager extends FileManager {

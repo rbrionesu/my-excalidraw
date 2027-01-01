@@ -1,6 +1,9 @@
 {
   "boards": {
     "title": "Boards",
+    "new": "New",
+    "search": "Search boards",
+    "actions": "Actions for {{name}}",
     "defaultName": "Board {{number}}",
     "name": "Board name",
     "newBoard": "New board",
@@ -11,6 +14,7 @@
     "confirmDelete": "Delete “{{name}}” and all its contents? This cannot be undone.",
     "create": "Create",
     "rename": "Rename",
+    "delete": "Delete",
     "storageError": "Couldn’t save board changes. Check your browser’s storage and try again."
   },
   "labels": {
