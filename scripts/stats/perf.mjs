@@ -11,11 +11,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { chromium } from "playwright";
 
-const STAGING_URL = "https://staging.excalidraw.com";
+const LOCAL_URL = "http://localhost:3000";
 
 const { values: args } = parseArgs({
   options: {
-    // the app to measure — staging by default; with --compare, this checkout's build
     url: { type: "string" },
     iterations: { type: "string", default: "5" },
     // the JSON file to write the run to (printed when left out); with --compare, a
@@ -24,7 +23,7 @@ const { values: args } = parseArgs({
     // compare --url (this checkout's build by default) with --base, measured alternately
     compare: { type: "boolean", default: false },
     // a url, or a commit to build
-    base: { type: "string", default: STAGING_URL },
+    base: { type: "string", default: LOCAL_URL },
     // only these scenarios (comma-separated ids)
     scenario: { type: "string" },
   },
@@ -32,7 +31,7 @@ const { values: args } = parseArgs({
 
 const withoutSlash = (url) => url.replace(/\/$/, "");
 
-const APP_URL = withoutSlash(args.url ?? STAGING_URL);
+const APP_URL = withoutSlash(args.url ?? LOCAL_URL);
 /**
  * Loads per scenario (per build with --compare). Consecutive loads differ a
  * little (one browser runs them all), so --compare alternates which build
@@ -678,7 +677,6 @@ const METRIC_UNITS = {
   longFrames: "count",
 };
 
-/** Linear-interpolated quantile of ascending `sorted` (the admin's too). */
 const quantile = (sorted, q) => {
   const position = (sorted.length - 1) * q;
   const lower = Math.floor(position);

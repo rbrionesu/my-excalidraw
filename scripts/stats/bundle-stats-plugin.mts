@@ -4,10 +4,6 @@ import zlib from "node:zlib";
 
 import type { Plugin, Rollup } from "vite";
 
-/**
- * One file of the build, as `POST /api/oss/bundle-runs` stores it (see
- * `scripts/stats/post.mjs`).
- */
 type BundleStatsAsset = {
   /** the same from build to build: a chunk's entry module or name, an asset's file without its hash */
   name: string;
