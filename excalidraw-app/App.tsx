@@ -169,10 +169,12 @@ const ExcalidrawWrapper = () => {
       initial = false,
     ) => {
       const files = excalidrawAPI.getFiles();
-      const currentFileIds = elements
-        .filter(isInitializedImageElement)
-        .map((element) => element.fileId);
-      const missing = currentFileIds.filter((id) => !files[id]);
+      const currentFileIds = new Set(
+        elements
+          .filter(isInitializedImageElement)
+          .map((element) => element.fileId),
+      );
+      const missing = [...currentFileIds].filter((id) => !files[id]);
       if (missing.length) {
         LocalData.fileStorage
           .getFiles(missing)
@@ -183,7 +185,6 @@ const ExcalidrawWrapper = () => {
             updateStaleImageStatuses({
               excalidrawAPI,
               erroredFiles,
-              elements: excalidrawAPI.getSceneElementsIncludingDeleted(),
             });
           });
       }

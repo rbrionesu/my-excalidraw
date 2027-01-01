@@ -4,7 +4,6 @@ import { isInitializedImageElement } from "@excalidraw/element";
 
 import type {
   ExcalidrawElement,
-  ExcalidrawImageElement,
   FileId,
   InitializedExcalidrawImageElement,
 } from "@excalidraw/element/types";
@@ -17,23 +16,8 @@ import type {
 type FileVersion = Required<BinaryFileData>["version"];
 
 export class FileManager {
-  /** files being fetched */
-  private fetchingFiles = new Map<ExcalidrawImageElement["fileId"], true>();
-  private erroredFiles_fetch = new Map<
-    ExcalidrawImageElement["fileId"],
-    true
-  >();
-  /** files being saved */
-  private savingFiles = new Map<
-    ExcalidrawImageElement["fileId"],
-    FileVersion
-  >();
-  /* files already saved to persistent storage */
-  private savedFiles = new Map<ExcalidrawImageElement["fileId"], FileVersion>();
-  private erroredFiles_save = new Map<
-    ExcalidrawImageElement["fileId"],
-    FileVersion
-  >();
+  private savingFiles = new Map<FileId, FileVersion>();
+  private savedFiles = new Map<FileId, FileVersion>();
 
   private _getFiles;
   private _saveFiles;
@@ -48,10 +32,9 @@ export class FileManager {
       loadedFiles: BinaryFileData[];
       erroredFiles: Map<FileId, true>;
     }>;
-    saveFiles: (data: { addedFiles: Map<FileId, BinaryFileData> }) => Promise<{
-      savedFiles: Map<FileId, BinaryFileData>;
-      erroredFiles: Map<FileId, BinaryFileData>;
-    }>;
+    saveFiles: (data: {
+      addedFiles: Map<FileId, BinaryFileData>;
+    }) => Promise<Map<FileId, BinaryFileData>>;
     onFileStatusChange?: (
       updates: Array<[FileId, "loading" | "loaded" | "error"]>,
     ) => void;
@@ -61,20 +44,7 @@ export class FileManager {
     this._onFileStatusChange = onFileStatusChange;
   }
 
-  /**
-   * returns whether file is saved/errored, or being processed
-   */
-  isFileTracked = (id: FileId) => {
-    return (
-      this.savedFiles.has(id) ||
-      this.savingFiles.has(id) ||
-      this.fetchingFiles.has(id) ||
-      this.erroredFiles_fetch.has(id) ||
-      this.erroredFiles_save.has(id)
-    );
-  };
-
-  isFileSavedOrBeingSaved = (file: BinaryFileData) => {
+  private isFileSavedOrBeingSaved = (file: BinaryFileData) => {
     const fileVersion = this.getFileVersion(file);
     return (
       this.savedFiles.get(file.id) === fileVersion ||
@@ -82,7 +52,7 @@ export class FileManager {
     );
   };
 
-  getFileVersion = (file: BinaryFileData) => {
+  private getFileVersion = (file: BinaryFileData) => {
     return file.version ?? 1;
   };
 
@@ -94,38 +64,32 @@ export class FileManager {
     files: BinaryFiles;
   }) => {
     const addedFiles: Map<FileId, BinaryFileData> = new Map();
+    let hasPendingImages = false;
 
     for (const element of elements) {
-      const fileData =
-        isInitializedImageElement(element) && files[element.fileId];
-
-      if (
-        fileData &&
-        // NOTE if errored during save, won't retry due to this check
-        !this.isFileSavedOrBeingSaved(fileData)
-      ) {
-        addedFiles.set(element.fileId, files[element.fileId]);
+      if (!isInitializedImageElement(element)) {
+        continue;
+      }
+      hasPendingImages ||= element.status === "pending";
+      const fileData = files[element.fileId];
+      if (fileData && !this.isFileSavedOrBeingSaved(fileData)) {
+        addedFiles.set(element.fileId, fileData);
         this.savingFiles.set(element.fileId, this.getFileVersion(fileData));
       }
     }
 
+    if (!addedFiles.size) {
+      return hasPendingImages;
+    }
+
     try {
-      const { savedFiles, erroredFiles } = await this._saveFiles({
-        addedFiles,
-      });
+      const savedFiles = await this._saveFiles({ addedFiles });
 
       for (const [fileId, fileData] of savedFiles) {
         this.savedFiles.set(fileId, this.getFileVersion(fileData));
       }
 
-      for (const [fileId, fileData] of erroredFiles) {
-        this.erroredFiles_save.set(fileId, this.getFileVersion(fileData));
-      }
-
-      return {
-        savedFiles,
-        erroredFiles,
-      };
+      return hasPendingImages;
     } finally {
       for (const [fileId] of addedFiles) {
         this.savingFiles.delete(fileId);
@@ -145,35 +109,22 @@ export class FileManager {
         erroredFiles: new Map(),
       };
     }
-    for (const id of ids) {
-      this.fetchingFiles.set(id, true);
-    }
-
     this._onFileStatusChange?.(ids.map((id) => [id, "loading"]));
 
-    try {
-      const { loadedFiles, erroredFiles } = await this._getFiles(ids);
+    const { loadedFiles, erroredFiles } = await this._getFiles(ids);
 
-      for (const file of loadedFiles) {
-        this.savedFiles.set(file.id, this.getFileVersion(file));
-      }
-      for (const [fileId] of erroredFiles) {
-        this.erroredFiles_fetch.set(fileId, true);
-      }
-
-      this._onFileStatusChange?.([
-        ...loadedFiles.map((f) => [f.id, "loaded"] as [FileId, "loaded"]),
-        ...[...erroredFiles.keys()].map(
-          (id) => [id, "error"] as [FileId, "error"],
-        ),
-      ]);
-
-      return { loadedFiles, erroredFiles };
-    } finally {
-      for (const id of ids) {
-        this.fetchingFiles.delete(id);
-      }
+    for (const file of loadedFiles) {
+      this.savedFiles.set(file.id, this.getFileVersion(file));
     }
+
+    this._onFileStatusChange?.([
+      ...loadedFiles.map((f) => [f.id, "loaded"] as [FileId, "loaded"]),
+      ...[...erroredFiles.keys()].map(
+        (id) => [id, "error"] as [FileId, "error"],
+      ),
+    ]);
+
+    return { loadedFiles, erroredFiles };
   };
 
   /** a file element prevents unload only if it's being saved regardless of
@@ -205,27 +156,11 @@ export class FileManager {
       element.status === "pending"
     );
   };
-
-  reset() {
-    if (this._onFileStatusChange && this.fetchingFiles.size) {
-      this._onFileStatusChange(
-        [...this.fetchingFiles.keys()].map(
-          (id) => [id, "error"] as [FileId, "error"],
-        ),
-      );
-    }
-    this.fetchingFiles.clear();
-    this.savingFiles.clear();
-    this.savedFiles.clear();
-    this.erroredFiles_fetch.clear();
-    this.erroredFiles_save.clear();
-  }
 }
 
 export const updateStaleImageStatuses = (params: {
   excalidrawAPI: ExcalidrawImperativeAPI;
   erroredFiles: Map<FileId, true>;
-  elements: readonly ExcalidrawElement[];
 }) => {
   if (!params.erroredFiles.size) {
     return;

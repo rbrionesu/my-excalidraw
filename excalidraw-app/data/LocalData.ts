@@ -38,7 +38,9 @@ const filesStore = createStore("files-db", "files-store");
 export const localStorageQuotaExceededAtom = atom(false);
 
 class LocalFileManager extends FileManager {
-  clearObsoleteFiles = async (opts: { currentFileIds: FileId[] }) => {
+  clearObsoleteFiles = async (opts: {
+    currentFileIds: ReadonlySet<FileId>;
+  }) => {
     await entries(filesStore).then((entries) => {
       for (const [id, imageData] of entries as [FileId, BinaryFileData][]) {
         // if image is unused (not on canvas) & is older than 1 day, delete it
@@ -48,7 +50,7 @@ class LocalFileManager extends FileManager {
         if (
           (!imageData.lastRetrieved ||
             Date.now() - imageData.lastRetrieved > 24 * 3600 * 1000) &&
-          !opts.currentFileIds.includes(id as FileId)
+          !opts.currentFileIds.has(id)
         ) {
           del(id, filesStore);
         }
@@ -56,6 +58,35 @@ class LocalFileManager extends FileManager {
     });
   };
 }
+
+let lastSave:
+  | {
+      elements: readonly ExcalidrawElement[];
+      versions: number[];
+      json: string;
+    }
+  | undefined;
+
+const saveElements = (elements: readonly ExcalidrawElement[]) => {
+  const key = STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS;
+  const live = getNonDeletedElements(elements);
+  const previous = lastSave;
+  if (
+    previous &&
+    previous.elements.length === live.length &&
+    live.every(
+      (element, i) =>
+        element === previous.elements[i] &&
+        element.version === previous.versions[i],
+    ) &&
+    localStorage.getItem(key) === previous.json
+  ) {
+    return;
+  }
+  const json = JSON.stringify(live);
+  localStorage.setItem(key, json);
+  lastSave = { elements: live, versions: live.map((el) => el.version), json };
+};
 
 const saveDataStateToLocalStorage = (
   elements: readonly ExcalidrawElement[],
@@ -74,10 +105,7 @@ const saveDataStateToLocalStorage = (
       _appState.openSidebar = null;
     }
 
-    localStorage.setItem(
-      STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
-      JSON.stringify(getNonDeletedElements(elements)),
-    );
+    saveElements(elements);
     localStorage.setItem(
       STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
       JSON.stringify(_appState),
@@ -116,11 +144,13 @@ export class LocalData {
     ) => {
       saveDataStateToLocalStorage(elements, appState);
 
-      await this.fileStorage.saveFiles({
+      const hasPendingImages = await this.fileStorage.saveFiles({
         elements,
         files,
       });
-      onFilesSaved();
+      if (hasPendingImages) {
+        onFilesSaved();
+      }
     },
     SAVE_TO_LOCAL_STORAGE_TIMEOUT,
   );
@@ -185,7 +215,6 @@ export class LocalData {
     },
     async saveFiles({ addedFiles }) {
       const savedFiles = new Map<FileId, BinaryFileData>();
-      const erroredFiles = new Map<FileId, BinaryFileData>();
 
       // before we use `storage` event synchronization, let's update the flag
       // optimistically. Hopefully nothing fails, and an IDB read executed
@@ -199,12 +228,11 @@ export class LocalData {
             savedFiles.set(id, fileData);
           } catch (error: any) {
             console.error(error);
-            erroredFiles.set(id, fileData);
           }
         }),
       );
 
-      return { savedFiles, erroredFiles };
+      return savedFiles;
     },
   });
 }
