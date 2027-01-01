@@ -1,6 +1,7 @@
 import { useEditorInterface } from "@excalidraw/excalidraw/components/App.context";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import DialogActionButton from "@excalidraw/excalidraw/components/DialogActionButton";
+import { Island } from "@excalidraw/excalidraw/components/Island";
 import { TextField } from "@excalidraw/excalidraw/components/TextField";
 import DropdownMenu from "@excalidraw/excalidraw/components/dropdownMenu/DropdownMenu";
 import {
@@ -13,7 +14,8 @@ import {
   tablerCheckIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { Region, useI18n } from "@excalidraw/excalidraw/index";
-import React, { useRef, useState } from "react";
+import { useOutsideClick } from "@excalidraw/excalidraw/hooks/useOutsideClick";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { BoardThumbnail } from "./BoardThumbnail";
 
@@ -136,6 +138,7 @@ const BoardPicker = ({
 }: BoardMenuProps) => {
   const { t } = useI18n();
   const trigger = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const mobile = useEditorInterface().formFactor === "phone";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -154,13 +157,46 @@ const BoardPicker = ({
     );
     setDialog(action);
   };
-  const dismiss = () => {
+  const close = useCallback(() => {
     setOpen(false);
     setQuery("");
     setDialog(null);
     setFailed(false);
+  }, []);
+  const dismiss = useCallback(() => {
+    close();
     trigger.current?.focus();
-  };
+  }, [close]);
+  const picking = open && !dialog;
+  useOutsideClick(
+    root,
+    useCallback(() => {
+      if (picking) {
+        close();
+      }
+    }, [close, picking]),
+  );
+  useEffect(() => {
+    const menu = root.current;
+    if (!picking || !menu) {
+      return;
+    }
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || menu.querySelector(".board-actions")) {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (query && event.target === menu.querySelector("input")) {
+        setQuery("");
+      } else {
+        dismiss();
+      }
+    };
+    menu.ownerDocument.addEventListener("keydown", onEscape, true);
+    return () =>
+      menu.ownerDocument.removeEventListener("keydown", onEscape, true);
+  }, [dismiss, picking, query]);
   const cancelDialog = () => {
     setDialog(null);
     setFailed(false);
@@ -196,18 +232,18 @@ const BoardPicker = ({
   );
   const disabled = dialog?.type === "delete" ? boards.length < 2 : !name.trim();
   const search = query.trim().toLocaleLowerCase();
-  const results =
-    open && !dialog
-      ? boards
-          .map(({ id, name }, index) => ({
-            id,
-            name: name || t("boards.defaultName", { number: index + 1 }),
-          }))
-          .filter((board) => board.name.toLocaleLowerCase().includes(search))
-      : [];
+  const results = picking
+    ? boards
+        .map(({ id, name }, index) => ({
+          id,
+          name: name || t("boards.defaultName", { number: index + 1 }),
+        }))
+        .filter((board) => board.name.toLocaleLowerCase().includes(search))
+    : [];
 
   return (
     <div
+      ref={root}
       className="board-menu"
       onKeyDown={(event) => {
         if (open || event.defaultPrevented) {
@@ -225,7 +261,7 @@ const BoardPicker = ({
         title={t("boards.title")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={() => (open ? dismiss() : setOpen(true))}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") {
             event.preventDefault();
@@ -236,89 +272,77 @@ const BoardPicker = ({
         <BoardsIcon />
         {!mobile && <span>{boards.length}</span>}
       </button>
-      {open && !dialog && (
-        <Dialog
-          className="board-panel"
-          title={
-            <>
-              <BoardsIcon />
-              {t("boards.title")}
-              <span>{boards.length}</span>
-            </>
-          }
-          size={328}
-          showCloseButton
-          autofocus="dialog"
-          onCloseRequest={dismiss}
+      {picking && (
+        <div
+          className="dropdown-menu main-menu board-panel"
+          role="dialog"
+          aria-label={t("boards.title")}
         >
-          <button
-            className="board-new"
-            type="button"
-            aria-label={titles.create}
-            title={titles.create}
-            onClick={() => showDialog({ type: "create" })}
-          >
-            {PlusIcon}
-            {t("boards.new")}
-          </button>
-          <label className="board-search">
-            {searchIcon}
-            <input
-              type="search"
-              aria-label={t("boards.search")}
-              placeholder={t("boards.search")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && query) {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  setQuery("");
-                }
-              }}
-            />
-          </label>
-          {warning}
-          <ul className="board-list">
-            {results.map((board) => {
-              const active = activeId === board.id;
-              return (
-                <li
-                  key={board.id}
-                  ref={active && !search ? revealCurrentBoard : undefined}
-                  className={active ? "board-current" : undefined}
-                >
-                  <button
-                    className="board-select"
-                    type="button"
-                    title={board.name}
-                    aria-label={board.name}
-                    aria-current={active || undefined}
-                    onClick={() => {
-                      if (active || onSelect(board.id)) {
-                        dismiss();
-                      } else {
-                        setFailed(true);
-                      }
-                    }}
+          <Island className="dropdown-menu-container" padding={2}>
+            <div className="board-tools">
+              <label className="board-search">
+                {searchIcon}
+                <input
+                  type="search"
+                  aria-label={t("boards.search")}
+                  placeholder={t("boards.search")}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <button
+                className="board-new"
+                type="button"
+                aria-label={titles.create}
+                title={titles.create}
+                onClick={() => showDialog({ type: "create" })}
+              >
+                {PlusIcon}
+                {t("boards.new")}
+              </button>
+            </div>
+            {warning}
+            <ul className="board-list">
+              {results.map((board) => {
+                const active = activeId === board.id;
+                return (
+                  <li
+                    key={board.id}
+                    ref={active && !search ? revealCurrentBoard : undefined}
+                    className={active ? "board-current" : undefined}
                   >
-                    <BoardThumbnail boardId={board.id} active={active} />
-                    <span className="board-name">{board.name}</span>
-                    {active && tablerCheckIcon}
-                  </button>
-                  <BoardActions
-                    board={board}
-                    canDelete={boards.length > 1}
-                    onAction={showDialog}
-                  />
-                </li>
-              );
-            })}
-            {!results.length && (
-              <li className="board-empty">{t("search.noMatch")}</li>
-            )}
-          </ul>
-        </Dialog>
+                    <button
+                      className="board-select"
+                      type="button"
+                      title={board.name}
+                      aria-label={board.name}
+                      aria-current={active || undefined}
+                      onClick={() => {
+                        if (active || onSelect(board.id)) {
+                          dismiss();
+                        } else {
+                          setFailed(true);
+                        }
+                      }}
+                    >
+                      <BoardThumbnail boardId={board.id} active={active} />
+                      <span className="board-name">{board.name}</span>
+                      {active && tablerCheckIcon}
+                    </button>
+                    <BoardActions
+                      board={board}
+                      canDelete={boards.length > 1}
+                      onAction={showDialog}
+                    />
+                  </li>
+                );
+              })}
+              {!results.length && (
+                <li className="board-empty">{t("search.noMatch")}</li>
+              )}
+            </ul>
+          </Island>
+        </div>
       )}
       {dialog && (
         <Dialog

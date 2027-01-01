@@ -34,6 +34,37 @@ const renderMenu = async (
 };
 
 describe("BoardMenu", () => {
+  it("toggles the floating picker and dismisses it on Escape or outside press", async () => {
+    await renderMenu();
+    const trigger = screen.getByRole("button", { name: "Boards" });
+    const picker = () => screen.queryByRole("dialog", { name: "Boards" });
+    expect(picker()).toBeVisible();
+    expect(picker()?.closest(".Modal")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    expect(picker()).toBeNull();
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    expect(picker()).toBeVisible();
+    fireEvent.click(trigger);
+    expect(picker()).toBeNull();
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(trigger.ownerDocument.body);
+    expect(picker()).toBeNull();
+  });
+
+  it("dismisses the action menu before the board picker on Escape", async () => {
+    await renderMenu();
+    const actions = screen.getByRole("button", { name: "Actions for Board 1" });
+    fireEvent.click(actions);
+    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Rename" }), {
+      key: "Escape",
+    });
+    expect(screen.queryByRole("menuitem", { name: "Rename" })).toBeNull();
+    expect(actions).toBeVisible();
+    fireEvent.keyDown(actions.ownerDocument.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Boards" })).toBeNull();
+  });
+
   it.each([
     ["en", "Actions for Board 1", ["Rename", "Duplicate", "Delete"]],
     ["es-ES", "Acciones de Tablero 1", ["Renombrar", "Duplicar", "Eliminar"]],
