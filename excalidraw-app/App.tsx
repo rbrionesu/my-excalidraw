@@ -16,7 +16,14 @@ import {
   isDevEnv,
 } from "@excalidraw/common";
 import polyfill from "@excalidraw/excalidraw/polyfill";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { t } from "@excalidraw/excalidraw/i18n";
 import {
   isElementLink,
@@ -73,6 +80,8 @@ import "./index.scss";
 import type { BoardMenuProps } from "./components/BoardMenu";
 
 polyfill();
+
+const Presentation = lazy(() => import("./presentation/Presentation"));
 
 window.EXCALIDRAW_THROTTLE_RENDER = true;
 
@@ -131,6 +140,14 @@ const ExcalidrawWrapper = ({
 }) => {
   const { activeId } = boardMenu;
   const excalidrawAPI = useExcalidrawAPI();
+  const [loadPresentation, setLoadPresentation] = useState(false);
+  useOnExcalidrawStateChange("openSidebar", (sidebar) => {
+    if (sidebar?.name === "presentation") {
+      setLoadPresentation(true);
+    }
+  });
+  const openSlides = () =>
+    excalidrawAPI?.toggleSidebar({ name: "presentation", force: true });
 
   const { editorTheme, appTheme, setAppTheme } = useHandleAppTheme();
 
@@ -484,8 +501,14 @@ const ExcalidrawWrapper = ({
     >
       <AppMainMenu
         theme={appTheme}
+        openSlides={openSlides}
         refresh={() => forceRefresh((prev) => !prev)}
       />
+      {loadPresentation && excalidrawAPI && (
+        <Suspense fallback={null}>
+          <Presentation api={excalidrawAPI} />
+        </Suspense>
+      )}
       <BoardMenu {...boardMenu} />
       <AppWelcomeScreen />
       <OverwriteConfirmDialog>
@@ -500,6 +523,11 @@ const ExcalidrawWrapper = ({
       )}
       <CommandPalette
         customCommandPaletteItems={[
+          {
+            label: t("presentation.slides"),
+            category: DEFAULT_CATEGORIES.app,
+            perform: openSlides,
+          },
           {
             label: t("labels.installPWA"),
             category: DEFAULT_CATEGORIES.app,

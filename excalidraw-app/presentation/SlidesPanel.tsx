@@ -1,0 +1,546 @@
+import { flushSync } from "react-dom";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { CaptureUpdateAction, Sidebar, useI18n } from "@excalidraw/excalidraw";
+import { useApp } from "@excalidraw/excalidraw/components/App.context";
+import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
+import DialogActionButton from "@excalidraw/excalidraw/components/DialogActionButton";
+import {
+  DeviceDesktopIcon,
+  DotsIcon,
+  DuplicateIcon,
+  PlusIcon,
+  TrashIcon,
+  collapseDownIcon,
+  collapseUpIcon,
+  downloadIcon,
+  eyeClosedIcon,
+  eyeIcon,
+  frameToolIcon,
+  playerPlayIcon,
+} from "@excalidraw/excalidraw/components/icons";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { saveWithoutNotes } from "./saveWithoutNotes";
+import { SlidePreview } from "./SlidePreview";
+import {
+  convertToSlide,
+  createSlide,
+  deleteSlide,
+  duplicateSlide,
+  getSlides,
+  moveSlide,
+  updateSlide,
+} from "./slides";
+
+import "./SlidesPanel.scss";
+
+import type { ReactNode } from "react";
+
+import type { Slide } from "./slides";
+
+type SlidesPanelProps = {
+  api: ExcalidrawImperativeAPI;
+  onPresent: (slideId: string, presenter: boolean) => void;
+};
+
+export const SlidesPanel = (props: SlidesPanelProps) => (
+  <Sidebar name="presentation" className="slides-panel" docked>
+    <SlidesPanelContent {...props} />
+  </Sidebar>
+);
+
+const readScene = (api: ExcalidrawImperativeAPI) => {
+  const { selectedElementIds, theme, viewBackgroundColor } = api.getAppState();
+  return {
+    elements: api.getSceneElements(),
+    files: api.getFiles(),
+    selectedIds: selectedElementIds,
+    theme,
+    viewBackgroundColor,
+  };
+};
+
+const usePanelScene = (api: ExcalidrawImperativeAPI) => {
+  const [scene, setScene] = useState(() => readScene(api));
+
+  useEffect(() => {
+    const sync = () => {
+      const next = readScene(api);
+      setScene((previous) =>
+        previous.elements === next.elements &&
+        previous.files === next.files &&
+        previous.selectedIds === next.selectedIds &&
+        previous.theme === next.theme &&
+        previous.viewBackgroundColor === next.viewBackgroundColor
+          ? previous
+          : next,
+      );
+    };
+    const unsubscribe = api.onChange(sync);
+    const unsubscribeIncrements = api.onIncrement((event) => {
+      if (Object.keys(event.change.elements).length > 0) {
+        setScene(readScene(api));
+      }
+    });
+    sync();
+    return () => {
+      unsubscribe();
+      unsubscribeIncrements();
+    };
+  }, [api]);
+
+  return scene;
+};
+
+const PanelButton = ({
+  label,
+  icon,
+  text,
+  className,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  text?: boolean;
+  className?: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    className={[
+      "slides-panel__button",
+      !text && "slides-panel__button--icon",
+      className,
+    ]
+      .filter(Boolean)
+      .join(" ")}
+    title={label}
+    aria-label={label}
+    disabled={disabled}
+    onClick={onClick}
+  >
+    {icon}
+    {text && <span>{label}</span>}
+  </button>
+);
+
+const SlideFields = ({
+  api,
+  slide,
+  registerCommit,
+}: {
+  api: ExcalidrawImperativeAPI;
+  slide: Slide;
+  registerCommit: (commit: (() => void) | null) => void;
+}) => {
+  const { t } = useI18n();
+  const { ownerWindow } = useApp();
+  const [draft, setDraft] = useState<{ name?: string; notes?: string }>({});
+  const draftRef = useRef(draft);
+  const slideId = slide.frame.id;
+
+  const change = (field: "name" | "notes", text: string) => {
+    draftRef.current = { ...draftRef.current, [field]: text };
+    setDraft(draftRef.current);
+  };
+
+  const save = useCallback(() => {
+    const patch = draftRef.current;
+    draftRef.current = {};
+    if (
+      !api.isDestroyed &&
+      (patch.name !== undefined || patch.notes !== undefined)
+    ) {
+      updateSlide(api, slideId, patch);
+    }
+  }, [api, slideId]);
+
+  const commit = useCallback(() => {
+    save();
+    setDraft({});
+  }, [save]);
+
+  useLayoutEffect(() => {
+    registerCommit(commit);
+    return () => {
+      registerCommit(null);
+      save();
+    };
+  }, [commit, registerCommit, save]);
+
+  useEffect(() => {
+    const commitPending = () => {
+      if (Object.keys(draftRef.current).length) {
+        flushSync(commit);
+      }
+    };
+    const handleSaveShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        commitPending();
+      }
+    };
+    const handleWindowBlur = (event: FocusEvent) => {
+      if (event.target === ownerWindow) {
+        commitPending();
+      }
+    };
+    ownerWindow.addEventListener("keydown", handleSaveShortcut, true);
+    ownerWindow.addEventListener("beforeunload", commitPending, true);
+    ownerWindow.addEventListener("blur", handleWindowBlur, true);
+    return () => {
+      ownerWindow.removeEventListener("keydown", handleSaveShortcut, true);
+      ownerWindow.removeEventListener("beforeunload", commitPending, true);
+      ownerWindow.removeEventListener("blur", handleWindowBlur, true);
+    };
+  }, [commit, ownerWindow]);
+
+  const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      commit();
+    }
+  };
+
+  return (
+    <div className="slides-panel__details" onBlur={handleBlur}>
+      <label>
+        <span>{t("presentation.slideName")}</span>
+        <input
+          value={draft.name ?? slide.frame.name ?? ""}
+          placeholder={t("presentation.untitledSlide")}
+          onChange={(event) => change("name", event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      </label>
+      <label>
+        <span>{t("presentation.slideNotes")}</span>
+        <textarea
+          rows={3}
+          value={draft.notes ?? slide.notes}
+          placeholder={t("presentation.notesPlaceholder")}
+          onChange={(event) => change("notes", event.currentTarget.value)}
+        />
+      </label>
+    </div>
+  );
+};
+
+const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
+  const { t } = useI18n();
+  const scene = usePanelScene(api);
+  const { selectedIds } = scene;
+  const slides = useMemo(() => getSlides(scene.elements), [scene]);
+  const slideElements = api.getSceneElementsMapIncludingDeleted();
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const activeRow = useRef<HTMLLIElement>(null);
+  const commitRef = useRef<(() => void) | null>(null);
+  const registerCommit = useCallback((commit: (() => void) | null) => {
+    commitRef.current = commit;
+  }, []);
+
+  const sceneSlide = slides.find((slide) => selectedIds[slide.frame.id]);
+  const sceneSlideId = sceneSlide?.frame.id;
+  useEffect(() => {
+    if (sceneSlideId) {
+      setActiveId(sceneSlideId);
+    }
+  }, [sceneSlideId]);
+  const active =
+    sceneSlide ??
+    slides.find((slide) => slide.frame.id === activeId) ??
+    slides[0];
+  const activeIndex = active ? slides.indexOf(active) : -1;
+  const activeFrameId = active?.frame.id;
+  useLayoutEffect(() => {
+    activeRow.current?.scrollIntoView?.({ block: "nearest" });
+  }, [activeFrameId, activeIndex]);
+  const presentSlide =
+    active && !active.hidden ? active : slides.find((slide) => !slide.hidden);
+  const selected = Object.keys(selectedIds)
+    .filter((id) => selectedIds[id])
+    .map((id) => slideElements.get(id));
+  const selectedFrame = selected.find((element) => element?.type === "frame");
+  const convertible =
+    selectedFrame &&
+    !selectedFrame.isDeleted &&
+    selected.every(
+      (element) =>
+        element === selectedFrame || element?.frameId === selectedFrame.id,
+    ) &&
+    !slides.some(({ frame }) => frame.id === selectedFrame.id)
+      ? selectedFrame.id
+      : null;
+
+  const focusSlide = (id: string) => {
+    commitRef.current?.();
+    setActiveId(id);
+    api.selection.select(id, {
+      deep: true,
+      includeLocked: true,
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    api.setViewport({ target: id, fit: "scale-down", offsets: { ui: true } });
+  };
+
+  const addSlide = () => {
+    commitRef.current?.();
+    focusSlide(createSlide(api));
+  };
+
+  const addSelectedFrame = () => {
+    if (convertible) {
+      commitRef.current?.();
+      convertToSlide(api, convertible);
+      focusSlide(convertible);
+    }
+  };
+
+  const present = (presenter: boolean) => {
+    if (presentSlide) {
+      commitRef.current?.();
+      onPresent(presentSlide.frame.id, presenter);
+    }
+  };
+
+  const clearDrag = () => {
+    setDragged(null);
+    setDropTarget(null);
+  };
+
+  return (
+    <>
+      <Sidebar.Header>
+        <h2 className="slides-panel__title">{t("presentation.slides")}</h2>
+      </Sidebar.Header>
+      <div className="slides-panel__body">
+        <div className="slides-panel__create">
+          <PanelButton
+            text
+            label={t("presentation.addSlide")}
+            icon={PlusIcon}
+            onClick={addSlide}
+          />
+          <PanelButton
+            label={t("presentation.convertFrame")}
+            icon={frameToolIcon}
+            disabled={!convertible}
+            onClick={addSelectedFrame}
+          />
+        </div>
+        {slides.length ? (
+          <ol className="slides-panel__list">
+            {slides.map((slide, index) => {
+              const { frame, hidden } = slide;
+              const isActive = active?.frame.id === frame.id;
+              return (
+                <li
+                  key={frame.id}
+                  ref={isActive ? activeRow : undefined}
+                  className={[
+                    "slides-panel__row",
+                    isActive && "slides-panel__row--active",
+                    hidden && "slides-panel__row--hidden",
+                    dropTarget === frame.id && "slides-panel__row--target",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  onDragOver={(event) => {
+                    if (dragged && dragged !== frame.id) {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      setDropTarget(frame.id);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    if (dragged) {
+                      event.preventDefault();
+                      if (dragged !== frame.id) {
+                        moveSlide(api, dragged, index);
+                      }
+                      clearDrag();
+                    }
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="slides-panel__row-select"
+                    aria-current={isActive || undefined}
+                    onClick={() => focusSlide(frame.id)}
+                  >
+                    <span className="slides-panel__number">{index + 1}</span>
+                    <span
+                      className="slides-panel__thumbnail"
+                      aria-hidden="true"
+                    >
+                      <SlidePreview
+                        api={api}
+                        slide={slide}
+                        quality="thumbnail"
+                      />
+                    </span>
+                    <span className="slides-panel__row-name">
+                      {frame.name || t("presentation.untitledSlide")}
+                    </span>
+                    {hidden && (
+                      <span className="slides-panel__hidden" aria-hidden="true">
+                        {eyeClosedIcon}
+                      </span>
+                    )}
+                  </button>
+                  <span
+                    className="slides-panel__drag"
+                    title={t("presentation.reorderSlide")}
+                    aria-hidden="true"
+                    draggable
+                    onDragStart={(event) => {
+                      commitRef.current?.();
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", frame.id);
+                      setDragged(frame.id);
+                    }}
+                    onDragEnd={clearDrag}
+                  >
+                    {DotsIcon}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="slides-panel__empty">{t("presentation.emptySlides")}</p>
+        )}
+        {active && (
+          <div className="slides-panel__inspector">
+            <div className="slides-panel__actions">
+              <PanelButton
+                label={t("presentation.moveSlideUp")}
+                icon={collapseUpIcon}
+                disabled={activeIndex === 0}
+                onClick={() => {
+                  commitRef.current?.();
+                  moveSlide(api, active.frame.id, activeIndex - 1);
+                }}
+              />
+              <PanelButton
+                label={t("presentation.moveSlideDown")}
+                icon={collapseDownIcon}
+                disabled={activeIndex === slides.length - 1}
+                onClick={() => {
+                  commitRef.current?.();
+                  moveSlide(api, active.frame.id, activeIndex + 1);
+                }}
+              />
+              <PanelButton
+                label={t(
+                  active.hidden
+                    ? "presentation.showSlide"
+                    : "presentation.hideSlide",
+                )}
+                icon={active.hidden ? eyeClosedIcon : eyeIcon}
+                onClick={() => {
+                  commitRef.current?.();
+                  updateSlide(api, active.frame.id, { hidden: !active.hidden });
+                }}
+              />
+              <PanelButton
+                label={t("presentation.duplicateSlide")}
+                icon={DuplicateIcon}
+                onClick={() => {
+                  commitRef.current?.();
+                  const id = duplicateSlide(api, active.frame.id);
+                  if (id) {
+                    focusSlide(id);
+                  }
+                }}
+              />
+              <PanelButton
+                label={t("presentation.deleteSlide")}
+                icon={TrashIcon}
+                className="slides-panel__button--danger"
+                onClick={() => {
+                  commitRef.current?.();
+                  setDeleting(active.frame.id);
+                }}
+              />
+            </div>
+            <SlideFields
+              key={active.frame.id}
+              api={api}
+              slide={active}
+              registerCommit={registerCommit}
+            />
+            {slides.some((slide) => slide.notes) && (
+              <PanelButton
+                text
+                label={t("presentation.saveWithoutNotes")}
+                icon={downloadIcon}
+                onClick={() => {
+                  commitRef.current?.();
+                  saveWithoutNotes(api);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      <footer className="slides-panel__footer">
+        <PanelButton
+          text
+          label={t("presentation.present")}
+          icon={playerPlayIcon}
+          className="slides-panel__button--primary"
+          disabled={!presentSlide}
+          onClick={() => present(false)}
+        />
+        <PanelButton
+          text
+          label={t("presentation.presenterView")}
+          icon={DeviceDesktopIcon}
+          disabled={!presentSlide}
+          onClick={() => present(true)}
+        />
+      </footer>
+      {deleting && (
+        <Dialog
+          title={t("presentation.deleteSlide")}
+          size={420}
+          showCloseButton
+          onCloseRequest={() => setDeleting(null)}
+        >
+          <p>{t("presentation.deleteSlideConfirmation")}</p>
+          <div className="slides-panel__confirmation">
+            <DialogActionButton
+              label={t("buttons.cancel")}
+              onClick={() => setDeleting(null)}
+            />
+            <DialogActionButton
+              actionType="danger"
+              label={t("presentation.deleteSlide")}
+              onClick={() => {
+                deleteSlide(api, deleting);
+                setDeleting(null);
+              }}
+            />
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+};

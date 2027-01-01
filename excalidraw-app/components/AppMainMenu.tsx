@@ -1,5 +1,9 @@
-import { GithubIcon, eyeIcon } from "@excalidraw/excalidraw/components/icons";
-import { MainMenu } from "@excalidraw/excalidraw/index";
+import {
+  GithubIcon,
+  eyeIcon,
+  playerPlayIcon,
+} from "@excalidraw/excalidraw/components/icons";
+import { MainMenu, useI18n } from "@excalidraw/excalidraw/index";
 import React from "react";
 
 import { isDevEnv } from "@excalidraw/common";
@@ -12,14 +16,19 @@ import { saveDebugState } from "./DebugCanvas";
 
 export const AppMainMenu: React.FC<{
   theme: Theme | "system";
+  openSlides: () => void;
   refresh: () => void;
 }> = React.memo((props) => {
+  const { t } = useI18n();
   return (
     <MainMenu>
       <MainMenu.DefaultItems.LoadScene />
       <MainMenu.DefaultItems.SaveToActiveFile />
       <MainMenu.DefaultItems.Export />
       <MainMenu.DefaultItems.SaveAsImage />
+      <MainMenu.Item icon={playerPlayIcon} onSelect={props.openSlides}>
+        {t("presentation.slides")}
+      </MainMenu.Item>
       <MainMenu.DefaultItems.CommandPalette />
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />

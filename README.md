@@ -14,6 +14,31 @@ Open **Boards** next to the main menu in the upper left. Your existing drawing a
 
 Switching boards starts a fresh undo history. Duplicate a board first if you want to keep an earlier version.
 
+## Present a board
+
+Open **Slides** from the main menu or command palette. Add a 1600 × 900 slide or select an existing frame and choose **Convert selected frame**. Draw inside the frame with the usual editor tools. Ordinary frames stay out of the presentation.
+
+- Select a thumbnail to focus the slide, edit its name and speaker notes, duplicate it, hide it or delete it with its contents. Drag the handle or use the arrow buttons to change playback order without moving the frames on the canvas.
+- Choose **Present** to start at the selected slide. Hidden slides are skipped. **Presenter view** opens a second window with speaker notes, a timer and previews of the current and next slides. Allow pop-ups for localhost and share only the slideshow window with your audience.
+- Navigate with the arrow keys, Page Up, Page Down, Home or End. Press **L** for the laser pointer. Use the fullscreen button to expand the slideshow. Escape leaves fullscreen, then exits the slideshow.
+
+**Speaker notes travel with the drawing.** Use **Save a copy without notes** in the Slides panel before sharing an editable file. The copy still includes hidden slides and the rest of the board. For PNG or SVG, turn off **Include drawing data** to avoid embedding the editable scene and its notes.
+
+### Slide file format
+
+A slide is a native `frame` with a `customData.presentation` object. Its title is the frame's `name`. A slide's contents use the frame's ID as their `frameId`. Bound labels can inherit membership from their container. All four metadata fields are required.
+
+```json
+{
+  "version": 1,
+  "order": 0,
+  "hidden": false,
+  "notes": "Introduce the project."
+}
+```
+
+Use zero-based playback order. The editor sorts slides by ascending order and breaks ties by scene order. It skips deleted frames, unrecognized versions and malformed slide metadata.
+
 ## Run locally
 
 Use Git, Node.js 22.13 or later, and the pnpm version pinned in [package.json](package.json).
