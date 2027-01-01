@@ -23,13 +23,10 @@ import {
   newElementWith,
   isInitializedImageElement,
 } from "@excalidraw/element";
-import {
-  restoreAppState,
-  restoreElements,
-} from "@excalidraw/excalidraw/data/restore";
 import { useHandleLibrary } from "@excalidraw/excalidraw/data/library";
 
 import type {
+  ExcalidrawElement,
   NonDeletedExcalidrawElement,
   OrderedExcalidrawElement,
 } from "@excalidraw/element/types";
@@ -120,17 +117,6 @@ if (window.self !== window.top) {
   }
 }
 
-const loadLocalScene = () => {
-  const { elements, appState } = importFromLocalStorage();
-  return {
-    elements: restoreElements(elements, null, {
-      repairBindings: true,
-      deleteInvisibleElements: true,
-    }),
-    appState: restoreAppState(appState, null),
-  };
-};
-
 const ExcalidrawWrapper = () => {
   const excalidrawAPI = useExcalidrawAPI();
 
@@ -138,7 +124,7 @@ const ExcalidrawWrapper = () => {
 
   const [langCode, setLangCode] = useAppLangCode();
 
-  const [initialData] = useState(loadLocalScene);
+  const [initialData] = useState(importFromLocalStorage);
   const debugCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useOnExcalidrawStateChange(
@@ -179,7 +165,7 @@ const ExcalidrawWrapper = () => {
     }
 
     const loadImages = (
-      elements: readonly OrderedExcalidrawElement[],
+      elements: readonly ExcalidrawElement[],
       initial = false,
     ) => {
       const files = excalidrawAPI.getFiles();

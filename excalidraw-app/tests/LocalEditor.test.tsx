@@ -10,6 +10,43 @@ import { STORAGE_KEYS } from "../app_constants";
 import { LocalData } from "../data/LocalData";
 
 describe("Local editor", () => {
+  afterEach(() => {
+    LocalData.flushSave();
+    localStorage.clear();
+  });
+
+  it("migrates a saved drawing only once when opening it", async () => {
+    localStorage.setItem(
+      STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
+      JSON.stringify([
+        {
+          id: "empty",
+          type: "rectangle",
+          index: "a0",
+          width: 0,
+          height: 0,
+          version: 7,
+        },
+        {
+          id: "box",
+          type: "rectangle",
+          index: "a1",
+          width: 90,
+          height: 40,
+          frameId: "gone",
+        },
+      ]),
+    );
+
+    await render(<ExcalidrawApp />);
+    await waitFor(() => {
+      expect(window.h.elements).toMatchObject([
+        { id: "empty", version: 8, isDeleted: true },
+        { id: "box", frameId: null, isDeleted: false },
+      ]);
+    });
+  });
+
   it("saves a drawing locally and restores it after reopening", async () => {
     const first = await render(<ExcalidrawApp />);
     expect(first.getByText("my-excalidraw")).toBeVisible();
