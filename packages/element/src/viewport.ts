@@ -10,20 +10,20 @@ import { getCommonBounds, getElementBounds } from "./bounds";
 import type { ElementsMap, ExcalidrawElement } from "./types";
 import type { Offsets } from "./types";
 
-export const isElementInViewport = (
-  element: ExcalidrawElement,
+type ViewTransformations = {
+  zoom: Zoom;
+  offsetLeft: number;
+  offsetTop: number;
+  scrollX: number;
+  scrollY: number;
+};
+
+export const createViewportFilter = (
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  viewTransformations: ViewTransformations,
   elementsMap: ElementsMap,
 ) => {
-  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
   const topLeftSceneCoords = viewportCoordsToSceneCoords(
     {
       clientX: viewTransformations.offsetLeft,
@@ -39,25 +39,36 @@ export const isElementInViewport = (
     viewTransformations,
   );
 
-  return (
-    topLeftSceneCoords.x <= x2 &&
-    topLeftSceneCoords.y <= y2 &&
-    bottomRightSceneCoords.x >= x1 &&
-    bottomRightSceneCoords.y >= y1
-  );
+  return (element: ExcalidrawElement) => {
+    const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
+    return (
+      topLeftSceneCoords.x <= x2 &&
+      topLeftSceneCoords.y <= y2 &&
+      bottomRightSceneCoords.x >= x1 &&
+      bottomRightSceneCoords.y >= y1
+    );
+  };
 };
+
+export const isElementInViewport = (
+  element: ExcalidrawElement,
+  width: number,
+  height: number,
+  viewTransformations: ViewTransformations,
+  elementsMap: ElementsMap,
+) =>
+  createViewportFilter(
+    width,
+    height,
+    viewTransformations,
+    elementsMap,
+  )(element);
 
 export const isElementCompletelyInViewport = (
   elements: ExcalidrawElement[],
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  viewTransformations: ViewTransformations,
   elementsMap: ElementsMap,
   padding?: Offsets,
 ) => {

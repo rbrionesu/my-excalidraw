@@ -1,4 +1,5 @@
 import {
+  createViewportFilter,
   getCommonFrameId,
   getFrameChildrenInsertionIndex,
   getContainerElement,
@@ -12,7 +13,6 @@ import type {
   ExcalidrawElement,
   ExcalidrawFrameLikeElement,
   NonDeleted,
-  NonDeletedElementsMap,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
@@ -205,77 +205,29 @@ export class Renderer {
     return set;
   }
 
-  private getVisibleCanvasElements({
-    elementsMap,
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
-    height,
-    width,
-  }: {
-    elementsMap: NonDeletedElementsMap;
-    zoom: AppState["zoom"];
-    offsetLeft: AppState["offsetLeft"];
-    offsetTop: AppState["offsetTop"];
-    scrollX: AppState["scrollX"];
-    scrollY: AppState["scrollY"];
-    height: AppState["height"];
-    width: AppState["width"];
-  }): readonly NonDeletedExcalidrawElement[] {
-    const visibleElements: NonDeletedExcalidrawElement[] = [];
-    for (const element of elementsMap.values()) {
-      if (
-        isElementInViewport(
-          element,
-          width,
-          height,
-          {
-            zoom,
-            offsetLeft,
-            offsetTop,
-            scrollX,
-            scrollY,
-          },
-          elementsMap,
-        )
-      ) {
-        visibleElements.push(element);
-      }
-    }
-    return visibleElements;
-  }
+  private getRenderableElementsMap = memoize(
+    ({
+      editingTextElement,
+      newElement,
+    }: {
+      canvasNonce: string;
+      editingTextElement: AppState["editingTextElement"];
+      newElement: AppState["newElement"];
+    }) => {
+      const elementsMap = toBrandedType<RenderableElementsMap>(new Map());
+      const newElementCanvasElement = newElement?.frameId ? null : newElement;
 
-  private getRenderableElementsMap({
-    elements,
-    editingTextElement,
-    newElement,
-  }: {
-    elements: readonly NonDeletedExcalidrawElement[];
-    editingTextElement: AppState["editingTextElement"];
-    newElement: AppState["newElement"];
-  }) {
-    const elementsMap = toBrandedType<RenderableElementsMap>(new Map());
-    const newElementCanvasElement = newElement?.frameId ? null : newElement;
-
-    for (const element of elements) {
-      if (newElementCanvasElement?.id === element.id) {
-        continue;
+      for (const element of this.scene.getNonDeletedElements()) {
+        if (
+          element.id !== newElementCanvasElement?.id &&
+          element.id !== editingTextElement?.id
+        ) {
+          elementsMap.set(element.id, element);
+        }
       }
-
-      // we don't want to render text element that's being currently edited
-      // (it's rendered on remote only)
-      if (
-        !editingTextElement ||
-        editingTextElement.type !== "text" ||
-        element.id !== editingTextElement.id
-      ) {
-        elementsMap.set(element.id, element);
-      }
-    }
-    return { elementsMap, newElementCanvasElement };
-  }
+      return { elementsMap, newElementCanvasElement };
+    },
+  );
 
   private sortSelectedElementsIntoHighlightedFrame<
     T extends ExcalidrawElement,
@@ -337,25 +289,25 @@ export class Renderer {
     > & {
       canvasNonce: string;
     }) => {
-      const elements = this.scene.getNonDeletedElements();
-
       const { elementsMap, newElementCanvasElement } =
         this.getRenderableElementsMap({
-          elements,
+          canvasNonce,
           editingTextElement,
           newElement,
         });
 
-      const visibleElements = this.getVisibleCanvasElements({
-        elementsMap,
-        zoom,
-        offsetLeft,
-        offsetTop,
-        scrollX,
-        scrollY,
-        height,
+      const inViewport = createViewportFilter(
         width,
-      });
+        height,
+        { zoom, offsetLeft, offsetTop, scrollX, scrollY },
+        elementsMap,
+      );
+      const visibleElements: NonDeletedExcalidrawElement[] = [];
+      for (const element of elementsMap.values()) {
+        if (inViewport(element)) {
+          visibleElements.push(element);
+        }
+      }
 
       return {
         elementsMap,
@@ -426,6 +378,7 @@ export class Renderer {
   // safe to break TS contract here (for upstream cases)
   public destroy(staticCanvas: HTMLCanvasElement) {
     cancelStaticSceneThrottle(staticCanvas);
+    this.getRenderableElementsMap.clear();
     this._getRenderableElements.clear();
     this._getVisibleElementsWithRenderOffsets.clear();
   }

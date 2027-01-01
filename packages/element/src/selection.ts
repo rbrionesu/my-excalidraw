@@ -1,7 +1,7 @@
 import { isShallowEqual, type Bounds } from "@excalidraw/common";
 
 import { elementsOverlappingBBox, getElementAbsoluteCoords } from "./bounds";
-import { isElementInViewport } from "./viewport";
+import { createViewportFilter } from "./viewport";
 import {
   isBoundToContainer,
   isFrameLikeElement,
@@ -112,17 +112,15 @@ export const getVisibleAndNonSelectedElements = <
   const selectedElementsSet = new Set(
     selectedElements.map((element) => element.id),
   );
-  return elements.filter((element) => {
-    const isVisible = isElementInViewport(
-      element,
-      appState.width,
-      appState.height,
-      appState,
-      elementsMap,
-    );
-
-    return !selectedElementsSet.has(element.id) && isVisible;
-  });
+  const inViewport = createViewportFilter(
+    appState.width,
+    appState.height,
+    appState,
+    elementsMap,
+  );
+  return elements.filter(
+    (element) => !selectedElementsSet.has(element.id) && inViewport(element),
+  );
 };
 
 // FIXME move this into the editor instance to keep utility methods stateless

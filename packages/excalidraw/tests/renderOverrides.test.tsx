@@ -633,6 +633,59 @@ describe("render override geometry", () => {
     };
   };
 
+  it("reuses the render map while panning and zooming, including viewport edges", () => {
+    const left = API.createElement({ type: "rectangle", x: 0, y: 0 });
+    const right = API.createElement({ type: "rectangle", x: 600, y: 0 });
+    const { renderer, appState, elementsMap, scene } = setup([left, right]);
+    const panned = {
+      ...appState,
+      selectedElements: [],
+      offsetLeft: 50,
+      offsetTop: 30,
+      scrollX: -100,
+    };
+    const first = renderer.getRenderableElements(panned);
+    expect(first.elementsMap).toBe(elementsMap);
+    expect(first.visibleElements).toEqual([left, right]);
+
+    const zoomed = { ...panned, zoom: { value: getNormalizedZoom(2) } };
+    const second = renderer.getRenderableElements(zoomed);
+    expect(second.elementsMap).toBe(elementsMap);
+    expect(second.visibleElements).toEqual([left]);
+
+    scene.replaceAllElements([right], { skipValidation: true });
+    const replaced = renderer.getRenderableElements(zoomed);
+    expect([...replaced.elementsMap.values()]).toEqual([right]);
+    expect(replaced.visibleElements).toEqual([]);
+  });
+
+  it("rebuilds the render map when elements move to other editing layers", () => {
+    const frame = API.createElement({ type: "frame", x: 10, y: 10 });
+    const label = API.createElement({
+      type: "text",
+      text: "Title",
+      x: 10,
+      y: 10,
+    });
+    const { renderer, appState } = setup([frame, label]);
+    const options = { ...appState, selectedElements: [] };
+    const editing = renderer.getRenderableElements({
+      ...options,
+      editingTextElement: label,
+    });
+    expect(editing.visibleElements).toEqual([frame]);
+    const drawing = renderer.getRenderableElements({
+      ...options,
+      newElement: frame,
+    });
+    expect(drawing.visibleElements).toEqual([label]);
+    expect(drawing.newElementCanvasElement).toBe(frame);
+    expect(renderer.getRenderableElements(options).visibleElements).toEqual([
+      frame,
+      label,
+    ]);
+  });
+
   it("culls at visual coordinates while preserving interaction geometry", () => {
     const rect = API.createElement({
       type: "rectangle",
