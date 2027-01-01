@@ -1,4 +1,5 @@
 import * as json from "@excalidraw/excalidraw/data/json";
+import { Keyboard } from "@excalidraw/excalidraw/tests/helpers/ui";
 import {
   fireEvent,
   render,
@@ -11,10 +12,15 @@ import ExcalidrawApp from "../App";
 import { LocalData } from "../data/LocalData";
 import { getSlides } from "../presentation/slides";
 
-const openSlides = async () => {
-  const editor = await render(<ExcalidrawApp />);
+const openSlidesMenu = async () => {
   fireEvent.click(await screen.findByTestId("main-menu-trigger"));
   fireEvent.click(await screen.findByText("Slides"));
+};
+
+const openSlides = async () => {
+  const editor = await render(<ExcalidrawApp />);
+  await openSlidesMenu();
+  fireEvent.click(await screen.findByText("Manage slides"));
   await screen.findByRole("button", { name: "Add slide" });
   return editor;
 };
@@ -27,6 +33,39 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
+});
+
+it("adds and focuses a default slide from the submenu in one undo step", async () => {
+  await render(<ExcalidrawApp />);
+  await openSlidesMenu();
+  const add = await screen.findByRole("menuitem", { name: /Add slide frame/ });
+  expect(add).toHaveTextContent("1600 × 900");
+  fireEvent.keyDown(add, { key: "Enter" });
+  const slides = getSlides(window.h.elements);
+  expect(slides).toMatchObject([
+    { frame: { width: 1600, height: 900 }, order: 0, notes: "", hidden: false },
+  ]);
+  expect(window.h.state.selectedElementIds[slides[0].frame.id]).toBe(true);
+  expect(window.h.state.editingFrame).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Speaker notes" })).toBeNull();
+  Keyboard.undo();
+  expect(getSlides(window.h.elements)).toHaveLength(0);
+});
+
+it("keeps freehand frames distinct from slide creation in More tools", async () => {
+  await render(<ExcalidrawApp />);
+  fireEvent.click(await screen.findByTitle("More tools"));
+  fireEvent.click(await screen.findByTestId("toolbar-frame"));
+  expect(window.h.state.activeTool.type).toBe("frame");
+  expect(getSlides(window.h.elements)).toHaveLength(0);
+  fireEvent.click(screen.getByTitle("More tools"));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Add slide frame/ }),
+  );
+  expect(window.h.state.activeTool.type).toBe("selection");
+  expect(getSlides(window.h.elements)).toMatchObject([
+    { frame: { width: 1600, height: 900 } },
+  ]);
 });
 
 it("saves a separate editable copy without notes and reopens the original with notes", async () => {
@@ -65,6 +104,7 @@ it("handles a blocked popup and plays visible slides without changing the editor
   click("Add slide");
   click("Add slide");
   click("Hide slide");
+  expect(screen.getByText("Playback starts at slide 1.")).toBeVisible();
   vi.spyOn(window, "open").mockReturnValue(null);
   click("Presenter view");
   expect(await screen.findByText(/Allow pop-ups/)).toBeVisible();

@@ -1,9 +1,15 @@
 {
   "presentation": {
     "slides": "Slides",
+    "manageSlides": "Manage slides",
+    "addFrame": "Add slide frame",
+    "slideOrder": "Presentation order",
+    "hidden": "Hidden slide",
+    "startsAt": "Playback starts at slide {{number}}.",
+    "allHidden": "Show a slide to start presenting.",
     "addSlide": "Add slide",
     "convertFrame": "Convert selected frame",
-    "emptySlides": "Add a slide or convert a selected frame to get started.",
+    "emptySlides": "To use an existing frame, select it on the canvas, then open Manage slides and choose Convert selected frame.",
     "untitledSlide": "Untitled slide",
     "slideName": "Slide name",
     "slideNotes": "Speaker notes",

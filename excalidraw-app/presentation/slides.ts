@@ -37,6 +37,7 @@ export type Slide = {
 
 const SLIDE_WIDTH = 1600;
 const SLIDE_HEIGHT = 900;
+export const SLIDE_SIZE = `${SLIDE_WIDTH} × ${SLIDE_HEIGHT}`;
 const SLIDE_GAP = 100;
 
 const isPresentationData = (value: unknown): value is PresentationData => {
@@ -119,6 +120,22 @@ const setSlideOrder = (
     }
   });
   return elements.map((element) => replacements.get(element.id) ?? element);
+};
+
+export const focusSlide = (api: ExcalidrawImperativeAPI, id: string) => {
+  if (api.getAppState().activeTool.type !== "selection") {
+    api.setActiveTool({ type: "selection" });
+  }
+  api.selection.select(id, {
+    deep: true,
+    includeLocked: true,
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+  api.setViewport({
+    target: id,
+    fit: "scale-down",
+    offsets: { ui: { reserve: { stylesPanel: true } } },
+  });
 };
 
 export const createSlide = (api: ExcalidrawImperativeAPI): string => {

@@ -2,6 +2,7 @@ import {
   GithubIcon,
   eyeIcon,
   playerPlayIcon,
+  sidebarRightIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { MainMenu, useI18n } from "@excalidraw/excalidraw/index";
 import React from "react";
@@ -13,10 +14,12 @@ import type { Theme } from "@excalidraw/element/types";
 import { LanguageList } from "../app-language/LanguageList";
 
 import { saveDebugState } from "./DebugCanvas";
+import { SlideFrameItem } from "./SlideFrameItem";
 
 export const AppMainMenu: React.FC<{
   theme: Theme | "system";
   openSlides: () => void;
+  addSlideFrame: () => void;
   refresh: () => void;
 }> = React.memo((props) => {
   const { t } = useI18n();
@@ -26,9 +29,17 @@ export const AppMainMenu: React.FC<{
       <MainMenu.DefaultItems.SaveToActiveFile />
       <MainMenu.DefaultItems.Export />
       <MainMenu.DefaultItems.SaveAsImage />
-      <MainMenu.Item icon={playerPlayIcon} onSelect={props.openSlides}>
-        {t("presentation.slides")}
-      </MainMenu.Item>
+      <MainMenu.Sub>
+        <MainMenu.Sub.Trigger icon={playerPlayIcon}>
+          {t("presentation.slides")}
+        </MainMenu.Sub.Trigger>
+        <MainMenu.Sub.Content className="slides-submenu">
+          <SlideFrameItem onSelect={props.addSlideFrame} />
+          <MainMenu.Item icon={sidebarRightIcon} onSelect={props.openSlides}>
+            {t("presentation.manageSlides")}
+          </MainMenu.Item>
+        </MainMenu.Sub.Content>
+      </MainMenu.Sub>
       <MainMenu.DefaultItems.CommandPalette />
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />

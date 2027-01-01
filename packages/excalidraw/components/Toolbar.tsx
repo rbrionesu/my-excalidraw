@@ -73,7 +73,7 @@ const ExtraToolsDropdown = ({
 }) => {
   const [isExtraToolsMenuOpen, setIsExtraToolsMenuOpen] = useState(false);
   const isFullStylesPanel = useStylesPanelMode() === "full";
-  const { TTDDialogTriggerTunnel } = useTunnels();
+  const { ExtraToolsMenuTunnel, TTDDialogTriggerTunnel } = useTunnels();
 
   const imageToolSelected = activeTool.type === "image";
   const frameToolSelected = activeTool.type === "frame";
@@ -176,6 +176,7 @@ const ExtraToolsDropdown = ({
         >
           {t("toolBar.frame")}
         </DropdownMenu.Item>
+        <ExtraToolsMenuTunnel.Out />
         <DropdownMenu.Item
           onSelect={() => app.setActiveTool({ type: "embeddable" })}
           icon={EmbedIcon}

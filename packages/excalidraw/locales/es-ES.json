@@ -1,9 +1,15 @@
 {
   "presentation": {
     "slides": "Diapositivas",
+    "manageSlides": "Organizar diapositivas",
+    "addFrame": "Añadir marco de diapositiva",
+    "slideOrder": "Orden de presentación",
+    "hidden": "Diapositiva oculta",
+    "startsAt": "La presentación empieza en la diapositiva {{number}}.",
+    "allHidden": "Muestra una diapositiva para poder presentar.",
     "addSlide": "Añadir diapositiva",
     "convertFrame": "Convertir el marco seleccionado",
-    "emptySlides": "Añade una diapositiva o selecciona un marco para convertirlo en diapositiva.",
+    "emptySlides": "Para usar un marco existente, selecciónalo en el lienzo. Luego abre Organizar diapositivas y elige Convertir el marco seleccionado.",
     "untitledSlide": "Diapositiva sin título",
     "slideName": "Nombre de la diapositiva",
     "slideNotes": "Notas del presentador",

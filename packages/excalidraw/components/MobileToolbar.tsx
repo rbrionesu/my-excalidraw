@@ -81,7 +81,7 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
   const bucketFillToolSelected = activeTool.type === "bucketfill";
   const stickyNoteToolSelected = activeTool.type === "stickynote";
 
-  const { TTDDialogTriggerTunnel } = useTunnels();
+  const { ExtraToolsMenuTunnel, TTDDialogTriggerTunnel } = useTunnels();
 
   const SHAPE_TOOLS = (["rectangle", "diamond", "ellipse"] as const).map(
     (type) => ({
@@ -306,6 +306,7 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
               {t("toolBar.frame")}
             </DropdownMenu.Item>
           )}
+          <ExtraToolsMenuTunnel.Out />
           <DropdownMenu.Item
             onSelect={() => app.setActiveTool({ type: "embeddable" })}
             icon={EmbedIcon}

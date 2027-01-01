@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-import { CaptureUpdateAction, Sidebar, useI18n } from "@excalidraw/excalidraw";
+import { Sidebar, useI18n } from "@excalidraw/excalidraw";
 import { useApp } from "@excalidraw/excalidraw/components/App.context";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import DialogActionButton from "@excalidraw/excalidraw/components/DialogActionButton";
@@ -36,8 +36,10 @@ import {
   createSlide,
   deleteSlide,
   duplicateSlide,
+  focusSlide,
   getSlides,
   moveSlide,
+  SLIDE_SIZE,
   updateSlide,
 } from "./slides";
 
@@ -103,6 +105,7 @@ const usePanelScene = (api: ExcalidrawImperativeAPI) => {
 
 const PanelButton = ({
   label,
+  detail,
   icon,
   text,
   className,
@@ -110,6 +113,7 @@ const PanelButton = ({
   onClick,
 }: {
   label: string;
+  detail?: string;
   icon: ReactNode;
   text?: boolean;
   className?: string;
@@ -132,6 +136,7 @@ const PanelButton = ({
   >
     {icon}
     {text && <span>{label}</span>}
+    {detail && <small dir="ltr">{detail}</small>}
   </button>
 );
 
@@ -250,6 +255,10 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
   const [dragged, setDragged] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const activeRow = useRef<HTMLLIElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    title.current?.focus({ preventScroll: true });
+  }, []);
   const commitRef = useRef<(() => void) | null>(null);
   const registerCommit = useCallback((commit: (() => void) | null) => {
     commitRef.current = commit;
@@ -268,9 +277,10 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
     slides[0];
   const activeIndex = active ? slides.indexOf(active) : -1;
   const activeFrameId = active?.frame.id;
+  const hasNotes = slides.some((slide) => slide.notes);
   useLayoutEffect(() => {
     activeRow.current?.scrollIntoView?.({ block: "nearest" });
-  }, [activeFrameId, activeIndex]);
+  }, [activeFrameId, activeIndex, active?.hidden, hasNotes]);
   const presentSlide =
     active && !active.hidden ? active : slides.find((slide) => !slide.hidden);
   const selected = Object.keys(selectedIds)
@@ -288,27 +298,22 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
       ? selectedFrame.id
       : null;
 
-  const focusSlide = (id: string) => {
+  const selectSlide = (id: string) => {
     commitRef.current?.();
     setActiveId(id);
-    api.selection.select(id, {
-      deep: true,
-      includeLocked: true,
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
-    api.setViewport({ target: id, fit: "scale-down", offsets: { ui: true } });
+    focusSlide(api, id);
   };
 
   const addSlide = () => {
     commitRef.current?.();
-    focusSlide(createSlide(api));
+    selectSlide(createSlide(api));
   };
 
   const addSelectedFrame = () => {
     if (convertible) {
       commitRef.current?.();
       convertToSlide(api, convertible);
-      focusSlide(convertible);
+      selectSlide(convertible);
     }
   };
 
@@ -327,25 +332,38 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
   return (
     <>
       <Sidebar.Header>
-        <h2 className="slides-panel__title">{t("presentation.slides")}</h2>
+        <h2 className="slides-panel__title" ref={title} tabIndex={-1}>
+          {t("presentation.slides")}
+        </h2>
       </Sidebar.Header>
       <div className="slides-panel__body">
         <div className="slides-panel__create">
           <PanelButton
             text
             label={t("presentation.addSlide")}
+            detail={SLIDE_SIZE}
             icon={PlusIcon}
             onClick={addSlide}
           />
-          <PanelButton
-            label={t("presentation.convertFrame")}
-            icon={frameToolIcon}
-            disabled={!convertible}
-            onClick={addSelectedFrame}
-          />
+          {convertible && (
+            <PanelButton
+              text
+              label={t("presentation.convertFrame")}
+              icon={frameToolIcon}
+              onClick={addSelectedFrame}
+            />
+          )}
         </div>
+        {slides.length > 0 && (
+          <h3 className="slides-panel__order">
+            {t("presentation.slideOrder")}
+          </h3>
+        )}
         {slides.length ? (
-          <ol className="slides-panel__list">
+          <ol
+            className="slides-panel__list"
+            aria-label={t("presentation.slideOrder")}
+          >
             {slides.map((slide, index) => {
               const { frame, hidden } = slide;
               const isActive = active?.frame.id === frame.id;
@@ -382,7 +400,7 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
                     type="button"
                     className="slides-panel__row-select"
                     aria-current={isActive || undefined}
-                    onClick={() => focusSlide(frame.id)}
+                    onClick={() => selectSlide(frame.id)}
                   >
                     <span className="slides-panel__number">{index + 1}</span>
                     <span
@@ -399,7 +417,11 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
                       {frame.name || t("presentation.untitledSlide")}
                     </span>
                     {hidden && (
-                      <span className="slides-panel__hidden" aria-hidden="true">
+                      <span
+                        className="slides-panel__hidden"
+                        role="img"
+                        aria-label={t("presentation.hidden")}
+                      >
                         {eyeClosedIcon}
                       </span>
                     )}
@@ -424,7 +446,11 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
             })}
           </ol>
         ) : (
-          <p className="slides-panel__empty">{t("presentation.emptySlides")}</p>
+          !convertible && (
+            <p className="slides-panel__empty">
+              {t("presentation.emptySlides")}
+            </p>
+          )
         )}
         {active && (
           <div className="slides-panel__inspector">
@@ -466,7 +492,7 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
                   commitRef.current?.();
                   const id = duplicateSlide(api, active.frame.id);
                   if (id) {
-                    focusSlide(id);
+                    selectSlide(id);
                   }
                 }}
               />
@@ -486,7 +512,7 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
               slide={active}
               registerCommit={registerCommit}
             />
-            {slides.some((slide) => slide.notes) && (
+            {hasNotes && (
               <PanelButton
                 text
                 label={t("presentation.saveWithoutNotes")}
@@ -500,23 +526,34 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
           </div>
         )}
       </div>
-      <footer className="slides-panel__footer">
-        <PanelButton
-          text
-          label={t("presentation.present")}
-          icon={playerPlayIcon}
-          className="slides-panel__button--primary"
-          disabled={!presentSlide}
-          onClick={() => present(false)}
-        />
-        <PanelButton
-          text
-          label={t("presentation.presenterView")}
-          icon={DeviceDesktopIcon}
-          disabled={!presentSlide}
-          onClick={() => present(true)}
-        />
-      </footer>
+      {active && (
+        <footer className="slides-panel__footer">
+          {active.hidden && (
+            <span className="slides-panel__start">
+              {presentSlide
+                ? t("presentation.startsAt", {
+                    number: slides.indexOf(presentSlide) + 1,
+                  })
+                : t("presentation.allHidden")}
+            </span>
+          )}
+          <PanelButton
+            text
+            label={t("presentation.present")}
+            icon={playerPlayIcon}
+            className="slides-panel__button--primary"
+            disabled={!presentSlide}
+            onClick={() => present(false)}
+          />
+          <PanelButton
+            text
+            label={t("presentation.presenterView")}
+            icon={DeviceDesktopIcon}
+            disabled={!presentSlide}
+            onClick={() => present(true)}
+          />
+        </footer>
+      )}
       {deleting && (
         <Dialog
           title={t("presentation.deleteSlide")}

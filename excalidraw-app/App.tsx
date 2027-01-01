@@ -51,6 +51,7 @@ import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import { BoardMenu } from "./components/BoardMenu";
+import { SlideFrameTool } from "./components/SlideFrameItem";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
 
 import { cacheMermaidChunks } from "./data/cacheMermaidChunks";
@@ -67,6 +68,7 @@ import {
 import { isBrowserStorageStateNewer } from "./data/tabSync";
 import { useHandleAppTheme } from "./useHandleAppTheme";
 import { useBoards } from "./useBoards";
+import { createSlide, focusSlide } from "./presentation/slides";
 import { getPreferredLanguage } from "./app-language/language-detector";
 import { useAppLangCode } from "./app-language/language-state";
 import DebugCanvas, {
@@ -148,6 +150,11 @@ const ExcalidrawWrapper = ({
   });
   const openSlides = () =>
     excalidrawAPI?.toggleSidebar({ name: "presentation", force: true });
+  const addSlideFrame = () => {
+    if (excalidrawAPI && !excalidrawAPI.getAppState().viewModeEnabled) {
+      focusSlide(excalidrawAPI, createSlide(excalidrawAPI));
+    }
+  };
 
   const { editorTheme, appTheme, setAppTheme } = useHandleAppTheme();
 
@@ -502,8 +509,10 @@ const ExcalidrawWrapper = ({
       <AppMainMenu
         theme={appTheme}
         openSlides={openSlides}
+        addSlideFrame={addSlideFrame}
         refresh={() => forceRefresh((prev) => !prev)}
       />
+      <SlideFrameTool onSelect={addSlideFrame} />
       {loadPresentation && excalidrawAPI && (
         <Suspense fallback={null}>
           <Presentation api={excalidrawAPI} />
@@ -527,6 +536,12 @@ const ExcalidrawWrapper = ({
             label: t("presentation.slides"),
             category: DEFAULT_CATEGORIES.app,
             perform: openSlides,
+          },
+          {
+            label: t("presentation.addFrame"),
+            category: DEFAULT_CATEGORIES.app,
+            viewMode: false,
+            perform: addSlideFrame,
           },
           {
             label: t("labels.installPWA"),
