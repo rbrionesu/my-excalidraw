@@ -1,78 +1,48 @@
 import Trans from "@excalidraw/excalidraw/components/Trans";
 import { t } from "@excalidraw/excalidraw/i18n";
-import * as Sentry from "@sentry/browser";
 import React from "react";
 
-interface TopErrorBoundaryState {
-  hasError: boolean;
-  sentryEventId: string;
-  localStorage: string;
-}
+import { STORAGE_KEYS } from "../app_constants";
+
+const showSavedScene = (node: HTMLTextAreaElement | null) => {
+  if (!node) {
+    return;
+  }
+
+  try {
+    const storage = node.ownerDocument.defaultView?.localStorage;
+    node.value = storage?.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS) ?? "";
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+const clearCanvas = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const view = event.currentTarget.ownerDocument.defaultView;
+  try {
+    view?.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
+    view?.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
+    view?.location.reload();
+  } catch (error) {
+    console.error(error);
+  }
+};
 
 export class TopErrorBoundary extends React.Component<
-  any,
-  TopErrorBoundaryState
+  React.PropsWithChildren,
+  { hasError: boolean }
 > {
-  state: TopErrorBoundaryState = {
-    hasError: false,
-    sentryEventId: "",
-    localStorage: "",
-  };
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
 
   render() {
-    return this.state.hasError ? this.errorSplash() : this.props.children;
-  }
-
-  componentDidCatch(error: Error, errorInfo: any) {
-    const _localStorage: any = {};
-    for (const [key, value] of Object.entries({ ...localStorage })) {
-      try {
-        _localStorage[key] = JSON.parse(value);
-      } catch (error: any) {
-        _localStorage[key] = value;
-      }
+    if (!this.state.hasError) {
+      return this.props.children;
     }
 
-    Sentry.withScope((scope) => {
-      scope.setExtras(errorInfo);
-      const eventId = Sentry.captureException(error);
-
-      this.setState((state) => ({
-        hasError: true,
-        sentryEventId: eventId,
-        localStorage: JSON.stringify(_localStorage),
-      }));
-    });
-  }
-
-  private selectTextArea(event: React.MouseEvent<HTMLTextAreaElement>) {
-    if (event.target !== document.activeElement) {
-      event.preventDefault();
-      (event.target as HTMLTextAreaElement).select();
-    }
-  }
-
-  private async createGithubIssue() {
-    let body = "";
-    try {
-      const templateStrFn = (
-        await import(
-          /* webpackChunkName: "bug-issue-template" */ "../bug-issue-template"
-        )
-      ).default;
-      body = encodeURIComponent(templateStrFn(this.state.sentryEventId));
-    } catch (error: any) {
-      console.error(error);
-    }
-
-    window.open(
-      `https://github.com/excalidraw/excalidraw/issues/new?body=${body}`,
-      "_blank",
-      "noopener noreferrer",
-    );
-  }
-
-  private errorSplash() {
     return (
       <div className="ErrorSplash excalidraw">
         <div className="ErrorSplash-messageContainer">
@@ -80,64 +50,33 @@ export class TopErrorBoundary extends React.Component<
             <Trans
               i18nKey="errorSplash.headingMain"
               button={(el) => (
-                <button onClick={() => window.location.reload()}>{el}</button>
+                <button
+                  onClick={(event) =>
+                    event.currentTarget.ownerDocument.defaultView?.location.reload()
+                  }
+                >
+                  {el}
+                </button>
               )}
             />
           </div>
           <div className="ErrorSplash-paragraph align-center">
             <Trans
               i18nKey="errorSplash.clearCanvasMessage"
-              button={(el) => (
-                <button
-                  onClick={() => {
-                    try {
-                      localStorage.clear();
-                      window.location.reload();
-                    } catch (error: any) {
-                      console.error(error);
-                    }
-                  }}
-                >
-                  {el}
-                </button>
-              )}
+              button={(el) => <button onClick={clearCanvas}>{el}</button>}
             />
-            <br />
-            <div className="smaller">
-              <span role="img" aria-label="warning">
-                ⚠️
-              </span>
-              {t("errorSplash.clearCanvasCaveat")}
-              <span role="img" aria-hidden="true">
-                ⚠️
-              </span>
-            </div>
+            <div className="smaller">{t("errorSplash.clearCanvasCaveat")}</div>
           </div>
-          <div>
-            <div className="ErrorSplash-paragraph">
-              {t("errorSplash.trackedToSentry", {
-                eventId: this.state.sentryEventId,
-              })}
-            </div>
-            <div className="ErrorSplash-paragraph">
-              <Trans
-                i18nKey="errorSplash.openIssueMessage"
-                button={(el) => (
-                  <button onClick={() => this.createGithubIssue()}>{el}</button>
-                )}
+          <div className="ErrorSplash-paragraph">
+            <label className="ErrorSplash-details">
+              {t("errorSplash.sceneContent")}
+              <textarea
+                ref={showSavedScene}
+                rows={5}
+                onFocus={(event) => event.currentTarget.select()}
+                readOnly
               />
-            </div>
-            <div className="ErrorSplash-paragraph">
-              <div className="ErrorSplash-details">
-                <label>{t("errorSplash.sceneContent")}</label>
-                <textarea
-                  rows={5}
-                  onPointerDown={this.selectTextArea}
-                  readOnly={true}
-                  value={this.state.localStorage}
-                />
-              </div>
-            </div>
+            </label>
           </div>
         </div>
       </div>
