@@ -1,6 +1,6 @@
 # my-excalidraw
 
-An independent, unofficial open-source fork of [Excalidraw](https://github.com/excalidraw/excalidraw) for local use. I maintain it to keep my drawing tools simple and add features as my personal workflow evolves.
+An independent, unofficial open-source fork of [Excalidraw](https://github.com/excalidraw/excalidraw) for local use. Keep multiple drawing boards in your browser without an account or a remote backend.
 
 ## Run locally
 
@@ -23,11 +23,19 @@ With a recent Docker Desktop and Compose, run `docker compose up -d --build --wa
 
 See [local performance measurements](scripts/stats/local-performance.md) for the comparison workloads and commands.
 
+## Work with boards
+
+Open **Boards** using the four squares next to the main menu in the upper left. Your existing drawing appears as **Board 1**. Choose a board to open it, or select **New board** to start a blank drawing.
+
+Use **Duplicate board** to try a variation without changing the original. Rename and delete actions apply to the active board, marked with a check. Deleting a board requires confirmation and cannot be undone. The last board cannot be deleted.
+
+Each tab remembers its own board when you reload. Open a new tab to resume the last board you used. Switching boards starts a fresh undo history. The library is shared across boards.
+
 ## Keep your drawings
 
-The editor autosaves the canvas in your browser. Return to the same address and port in the same browser profile to resume drawing. Clearing site data can erase your work.
+The editor autosaves each board in your browser. Return to the same address and port in the same browser profile to resume drawing. All boards share the site's storage quota. Clearing site data can erase all of them.
 
-Save an editable `.excalidraw` file on your computer as a backup. Drag it onto the canvas to reopen it. You can also export PNG or SVG images.
+Save each board you want to back up as an editable `.excalidraw` file on your computer. To reopen a file separately, create a blank board and drag the file onto it. You can also export the active board as a PNG or SVG image.
 
 Running locally does not guarantee network isolation. Installation downloads dependencies, and opening external content can contact other servers.
 
