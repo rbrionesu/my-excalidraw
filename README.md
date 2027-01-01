@@ -17,6 +17,12 @@ On Windows, use `pnpm.cmd` in place of `pnpm` if PowerShell blocks scripts.
 
 Open [localhost:5178](http://localhost:5178) in your browser. Press `Ctrl+C` in the terminal to stop the server.
 
+### Run the production build with Docker
+
+With a recent Docker Desktop and Compose, run `docker compose up -d --build --wait` from the repository root. Use the same [localhost:5178](http://localhost:5178) address. Only one server can use this port at a time. Run `docker compose down` to stop the container.
+
+See [local performance measurements](scripts/stats/local-performance.md) for the comparison workloads and commands.
+
 ## Keep your drawings
 
 The editor autosaves the canvas in your browser. Return to the same address and port in the same browser profile to resume drawing. Clearing site data can erase your work.
