@@ -53,17 +53,23 @@ const isPresentationData = (value: unknown): value is PresentationData => {
   );
 };
 
+export const isSlideFrame = (
+  element: ExcalidrawElement,
+): element is Slide["frame"] & {
+  customData: { presentation: PresentationData };
+} =>
+  element.type === "frame" &&
+  isNonDeletedElement(element) &&
+  isPresentationData(element.customData?.presentation);
+
 export const getSlides = (elements: readonly ExcalidrawElement[]): Slide[] => {
   const slides = new Map<string, Slide>();
   for (const frame of elements) {
-    if (frame.type !== "frame" || !isNonDeletedElement(frame)) {
+    if (!isSlideFrame(frame)) {
       continue;
     }
-    const metadata: unknown = frame.customData?.presentation;
-    if (isPresentationData(metadata)) {
-      const { order, hidden, notes } = metadata;
-      slides.set(frame.id, { frame, order, hidden, notes, elements: [] });
-    }
+    const { order, hidden, notes } = frame.customData.presentation;
+    slides.set(frame.id, { frame, order, hidden, notes, elements: [] });
   }
   if (!slides.size) {
     return [];

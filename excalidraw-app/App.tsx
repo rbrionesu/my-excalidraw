@@ -52,6 +52,7 @@ import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import { BoardMenu } from "./components/BoardMenu";
 import { SlideFrameTool } from "./components/SlideFrameItem";
+import { SlidesShortcut } from "./components/SlidesShortcut";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
 
 import { cacheMermaidChunks } from "./data/cacheMermaidChunks";
@@ -513,6 +514,7 @@ const ExcalidrawWrapper = ({
         refresh={() => forceRefresh((prev) => !prev)}
       />
       <SlideFrameTool onSelect={addSlideFrame} />
+      <SlidesShortcut />
       {loadPresentation && excalidrawAPI && (
         <Suspense fallback={null}>
           <Presentation api={excalidrawAPI} />
