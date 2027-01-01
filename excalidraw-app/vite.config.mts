@@ -152,7 +152,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      port: Number(envVars.VITE_APP_PORT || 3000),
+      port: Number(envVars.VITE_APP_PORT || 5178),
       host: "localhost",
       strictPort: true,
     },

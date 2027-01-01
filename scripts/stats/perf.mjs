@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { chromium } from "playwright";
 
-const LOCAL_URL = "http://localhost:3000";
+const LOCAL_URL = "http://localhost:5178";
 
 const { values: args } = parseArgs({
   options: {
