@@ -1,6 +1,18 @@
 # my-excalidraw
 
-An independent, unofficial open-source fork of [Excalidraw](https://github.com/excalidraw/excalidraw) for local use. Keep multiple drawing boards in your browser without an account or a remote backend.
+An independent, unofficial fork of [Excalidraw](https://github.com/excalidraw/excalidraw) for local use. Sketch on multiple boards, find a drawing by name or thumbnail, and keep different boards open in separate tabs. Drawings autosave in your browser without an account or a remote backend.
+
+![The floating Boards menu with previews of a mountain sketch, a packing list and a route diagram](.github/assets/boards.png)
+
+## Work with boards
+
+Open **Boards** next to the main menu in the upper left. Your existing drawing appears as **Board 1**.
+
+- **Create or switch.** Choose **+ New** for a blank board, or search by name and select a thumbnail. A check marks the active board.
+- **Manage a board.** Open the three dots beside its name to rename, duplicate or delete it. Deletion requires confirmation and cannot be undone. The last board cannot be deleted.
+- **Use multiple tabs.** Each tab remembers its board when you reload. A new tab opens the last board you used. The library is shared across boards.
+
+Switching boards starts a fresh undo history. Duplicate a board first if you want to keep an earlier version.
 
 ## Run locally
 
@@ -22,14 +34,6 @@ Open [localhost:5178](http://localhost:5178) in your browser. Press `Ctrl+C` in 
 With a recent Docker Desktop and Compose, run `docker compose up -d --build --wait` from the repository root. Use the same [localhost:5178](http://localhost:5178) address. Only one server can use this port at a time. Run `docker compose down` to stop the container.
 
 See [local performance measurements](scripts/stats/local-performance.md) for the comparison workloads and commands.
-
-## Work with boards
-
-Open **Boards** next to the main menu in the upper left. Your existing drawing appears as **Board 1**. Browse the thumbnails or search by name, then select a board to open it. Choose **+ New** to start a blank drawing.
-
-Use the three dots beside any board to rename, duplicate or delete it. A check marks the active board. Deleting a board requires confirmation and cannot be undone. The last board cannot be deleted.
-
-Each tab remembers its own board when you reload. Open a new tab to resume the last board you used. Switching boards starts a fresh undo history. The library is shared across boards.
 
 ## Keep your drawings
 
