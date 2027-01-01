@@ -16,6 +16,7 @@ const LOCAL_URL = "http://localhost:5178";
 const { values: args } = parseArgs({
   options: {
     url: { type: "string" },
+    unthrottled: { type: "boolean", default: false },
     iterations: { type: "string", default: "5" },
     // the JSON file to write the run to (printed when left out); with --compare, a
     // `.csv` gets the table of differences, a JSON file both builds' loads
@@ -48,7 +49,9 @@ const REPO_ROOT = path.resolve(
 
 const PERF_ENVIRONMENT = {
   viewport: { width: 1440, height: 900 },
-  network: { latencyMs: 40, downloadKbps: 10_240, uploadKbps: 10_240 },
+  network: args.unthrottled
+    ? null
+    : { latencyMs: 40, downloadKbps: 10_240, uploadKbps: 10_240 },
 };
 
 const LOAD_TIMEOUT_MS = 60_000;
@@ -264,18 +267,19 @@ function installPageObservers() {
   }
 }
 
-/** Bytes and requests that finished loading, with the connection throttled. */
 async function trackNetwork(cdp) {
   const resourceTypes = new Map();
   const counters = { requests: 0, transferBytes: 0, jsBytes: 0 };
 
   await cdp.send("Network.enable");
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: PERF_ENVIRONMENT.network.latencyMs,
-    downloadThroughput: (PERF_ENVIRONMENT.network.downloadKbps * 1024) / 8,
-    uploadThroughput: (PERF_ENVIRONMENT.network.uploadKbps * 1024) / 8,
-  });
+  if (PERF_ENVIRONMENT.network) {
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: PERF_ENVIRONMENT.network.latencyMs,
+      downloadThroughput: (PERF_ENVIRONMENT.network.downloadKbps * 1024) / 8,
+      uploadThroughput: (PERF_ENVIRONMENT.network.uploadKbps * 1024) / 8,
+    });
+  }
 
   cdp.on("Network.responseReceived", ({ requestId, type }) => {
     resourceTypes.set(requestId, type);
@@ -422,6 +426,41 @@ function getFrameMetrics({ work, intervals }) {
 
 const LARGE_SCENE = createLargeScene();
 
+async function measurePanSave(keys) {
+  const canvas = document.querySelector(
+    "canvas.excalidraw__canvas.interactive",
+  );
+  const view = canvas.ownerDocument.defaultView;
+  const nextFrame = () =>
+    new Promise((resolve) => view.requestAnimationFrame(resolve));
+  const savedX = () =>
+    JSON.parse(view.localStorage.getItem(keys.appState)).scrollX;
+  const durations = [];
+  for (let i = 0; i < 22; i++) {
+    const before = savedX();
+    canvas.dispatchEvent(
+      new view.WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: true,
+        deltaY: 15,
+        clientX: 500,
+        clientY: 300,
+      }),
+    );
+    await nextFrame();
+    await nextFrame();
+    const blur = new view.FocusEvent("blur");
+    const start = view.performance.now();
+    view.dispatchEvent(blur);
+    durations.push(view.performance.now() - start);
+    if (savedX() === before) {
+      throw new Error("Pan did not persist a new scroll position");
+    }
+  }
+  return durations.slice(2);
+}
+
 const SCENARIOS = [
   {
     id: "oss-editor",
@@ -435,6 +474,17 @@ const SCENARIOS = [
     id: "oss-large-scene",
     scene: LARGE_SCENE,
     readyAt: () => (window.__perf.staticDraws > 0 ? performance.now() : 0),
+  },
+  {
+    id: "local-pan-save",
+    scene: LARGE_SCENE,
+    readyAt: () => (window.__perf.staticDraws > 0 ? performance.now() : 0),
+    interact: async (page) => {
+      const times = await page.evaluate(measurePanSave, STORAGE_KEYS);
+      return {
+        saveOnBlur: times.reduce((sum, ms) => sum + ms, 0) / times.length,
+      };
+    },
   },
   {
     id: "oss-pan-zoom",
@@ -675,6 +725,7 @@ const METRIC_UNITS = {
   frameMean: "ms",
   frameP95: "ms",
   longFrames: "count",
+  saveOnBlur: "ms",
 };
 
 const quantile = (sorted, q) => {
@@ -944,7 +995,7 @@ const toCsv = (rows) =>
 
 const scenarios = args.scenario
   ? SCENARIOS.filter(({ id }) => args.scenario.split(",").includes(id))
-  : SCENARIOS;
+  : SCENARIOS.filter(({ id }) => id !== "local-pan-save");
 
 /** A build to measure: its url, its commit when it's built here, and its loads. */
 const target = (name, { url, label = url, commitSha = null }) => ({
@@ -1019,7 +1070,9 @@ try {
           });
           console.info(
             `⏱️ ${label}: ${
-              scenario.interact
+              load.metrics.saveOnBlur !== undefined
+                ? `save on blur in ${load.metrics.saveOnBlur.toFixed(2)} ms`
+                : scenario.interact
                 ? `mean frame ${Math.round(
                     load.metrics.frameMean,
                   )} ms, p95 ${Math.round(load.metrics.frameP95)} ms, ${
