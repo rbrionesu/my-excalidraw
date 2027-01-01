@@ -274,27 +274,18 @@ export const deleteSlide = (api: ExcalidrawImperativeAPI, id: string): void => {
 export const updateSlide = (
   api: ExcalidrawImperativeAPI,
   id: string,
-  patch: { notes?: string; hidden?: boolean; name?: string },
+  patch: { notes?: string; hidden?: boolean },
 ): void => {
   const elements = api.getSceneElementsIncludingDeleted();
   const slide = getSlides(elements).find(({ frame }) => frame.id === id);
   if (!slide) {
     return;
   }
-  const {
-    notes = slide.notes,
-    hidden = slide.hidden,
-    name = slide.frame.name,
-  } = patch;
-  if (
-    notes === slide.notes &&
-    hidden === slide.hidden &&
-    name === slide.frame.name
-  ) {
+  const { notes = slide.notes, hidden = slide.hidden } = patch;
+  if (notes === slide.notes && hidden === slide.hidden) {
     return;
   }
   const frame = newElementWith(slide.frame, {
-    name,
     customData: {
       ...slide.frame.customData,
       presentation: { ...slide.frame.customData?.presentation, notes, hidden },

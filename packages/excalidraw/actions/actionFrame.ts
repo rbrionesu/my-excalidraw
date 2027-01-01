@@ -40,23 +40,51 @@ import type {
 import { getSelectionStateForElements } from "../components/App.selection";
 import { getSelectedElements } from "../scene";
 
-import { frameToolIcon } from "../components/icons";
+import { frameToolIcon, pencilIcon } from "../components/icons";
 
 import { register } from "./register";
 
 import type { ActionResult } from "./types";
 import type { AppClassProperties, AppState, UIAppState } from "../types";
 
-const isSingleFrameSelected = (
+const getSingleSelectedFrame = (
   appState: UIAppState,
   app: AppClassProperties,
 ) => {
   const selectedElements = app.scene.getSelectedElements(appState);
 
-  return (
-    selectedElements.length === 1 && isFrameLikeElement(selectedElements[0])
-  );
+  return selectedElements.length === 1 &&
+    isFrameLikeElement(selectedElements[0])
+    ? selectedElements[0]
+    : null;
 };
+
+const getFrameToRename = (appState: UIAppState, app: AppClassProperties) => {
+  const { frameRendering, viewModeEnabled } = appState;
+  if (viewModeEnabled || !frameRendering.enabled || !frameRendering.name) {
+    return null;
+  }
+  const frame = getSingleSelectedFrame(appState, app);
+  return frame?.locked ? null : frame;
+};
+
+export const actionRenameFrame = register({
+  name: "renameFrame",
+  label: "labels.renameFrame",
+  icon: pencilIcon,
+  trackEvent: false,
+  predicate: (_, appState, __, app) => !!getFrameToRename(appState, app),
+  perform: (_, appState, __, app) => {
+    const frame = getFrameToRename(appState, app);
+    if (!frame) {
+      return false;
+    }
+    return {
+      appState: { editingFrame: frame.id },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    };
+  },
+});
 
 export const actionSelectAllElementsInFrame = register({
   name: "selectAllElementsInFrame",
@@ -93,7 +121,7 @@ export const actionSelectAllElementsInFrame = register({
     };
   },
   predicate: (elements, appState, _, app) =>
-    isSingleFrameSelected(appState, app),
+    !!getSingleSelectedFrame(appState, app),
 });
 
 export const actionRemoveAllElementsFromFrame = register({
@@ -125,7 +153,7 @@ export const actionRemoveAllElementsFromFrame = register({
     };
   },
   predicate: (elements, appState, _, app) =>
-    isSingleFrameSelected(appState, app),
+    !!getSingleSelectedFrame(appState, app),
 });
 
 export const actionupdateFrameRendering = register({

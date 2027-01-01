@@ -45,6 +45,32 @@ const addSlide = () => {
 };
 
 describe("SlidesPanel", () => {
+  it("shows the canvas title and only edits notes in the inspector", async () => {
+    const { api } = await mountPanel();
+    addSlide();
+    const notes = screen.getByRole("textbox", { name: "Speaker notes" });
+    expect(screen.getAllByRole("textbox")).toEqual([notes]);
+    fireEvent.change(notes, { target: { value: "Opening remarks" } });
+    const { frame } = getSlides(api.getSceneElements())[0];
+    API.updateElement(frame, { name: "Overview" });
+    expect(
+      await screen.findByText("Overview", {
+        selector: ".slides-panel__row-name",
+      }),
+    ).toBeVisible();
+    fireEvent.blur(notes);
+    expect(getSlides(api.getSceneElements())[0]).toMatchObject({
+      frame: { name: "Overview" },
+      notes: "Opening remarks",
+    });
+    fireEvent.change(notes, { target: { value: "" } });
+    fireEvent.blur(notes);
+    expect(getSlides(api.getSceneElements())[0]).toMatchObject({
+      frame: { name: "Overview" },
+      notes: "",
+    });
+  });
+
   it("commits notes before presenting without a blur and saves edits on close", async () => {
     const { api, onPresent, open } = await mountPanel();
     addSlide();

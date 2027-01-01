@@ -127,13 +127,12 @@ describe("slides", () => {
   it("moves slides by final position without changing scene stacking and persists edits through restore", async () => {
     const api = await renderEditor();
     const first = taggedFrame(10);
-    const middle = taggedFrame(20);
+    const middle = newElementWith(taggedFrame(20), { name: "Introduction" });
     const last = taggedFrame(30);
     API.setElements([last, first, middle]);
     act(() => {
       moveSlide(api, first.id, 2);
       updateSlide(api, middle.id, {
-        name: "Introduction",
         hidden: true,
         notes: "Welcome\nBegin",
       });

@@ -20,6 +20,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { convertToExcalidrawElements, Excalidraw } from "../../index";
+import { actionRenameFrame } from "../../actions/actionFrame";
 
 import { API } from "../helpers/api";
 import { Keyboard, Pointer, UI } from "../helpers/ui";
@@ -31,6 +32,22 @@ import { exportScene } from "../../scene/export";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
+
+it("starts native title editing only for a single unlocked frame", async () => {
+  await render(<Excalidraw />);
+  const frame = API.createElement({ type: "frame" });
+  const locked = API.createElement({ type: "frame", locked: true });
+  API.setElements([frame, locked]);
+  API.setSelectedElements([locked]);
+  API.executeAction(actionRenameFrame);
+  expect(h.state.editingFrame).toBeNull();
+  API.setSelectedElements([frame, locked]);
+  API.executeAction(actionRenameFrame);
+  expect(h.state.editingFrame).toBeNull();
+  API.setSelectedElements([frame]);
+  API.executeAction(actionRenameFrame);
+  expect(h.state.editingFrame).toBe(frame.id);
+});
 
 describe("adding elements to frames", () => {
   type ElementType = string;

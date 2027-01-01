@@ -53,6 +53,7 @@ import { actionCopyElementLink } from "../actions/actionElementLink";
 import { actionUnlockAllElements } from "../actions/actionElementLock";
 import {
   actionRemoveAllElementsFromFrame,
+  actionRenameFrame,
   actionSelectAllElementsInFrame,
   actionWrapSelectionInFrame,
 } from "../actions/actionFrame";
@@ -281,6 +282,7 @@ export class AppContextMenu {
       actionCopy,
       actionPaste,
       CONTEXT_MENU_SEPARATOR,
+      actionRenameFrame,
       actionSelectAllElementsInFrame,
       actionRemoveAllElementsFromFrame,
       actionWrapSelectionInFrame,

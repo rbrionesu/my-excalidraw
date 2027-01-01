@@ -102,8 +102,7 @@
 
   .slides-panel__button,
   .slides-panel__row-select,
-  .slides-panel__details input,
-  .slides-panel__details textarea {
+  .slides-panel__notes textarea {
     &:focus-visible {
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
@@ -272,8 +271,7 @@
   }
 
   .slides-panel__inspector,
-  .slides-panel__details,
-  .slides-panel__details label {
+  .slides-panel__notes {
     display: flex;
     flex-direction: column;
     gap: 0.625rem;
@@ -284,14 +282,13 @@
     border-top: 1px solid var(--sidebar-border-color);
   }
 
-  .slides-panel__details label {
+  .slides-panel__notes {
     gap: 0.25rem;
     font-size: 0.75rem;
     font-weight: 600;
   }
 
-  .slides-panel__details input,
-  .slides-panel__details textarea {
+  .slides-panel__notes textarea {
     box-sizing: border-box;
     width: 100%;
     padding: 0.5rem 0.625rem;
@@ -302,9 +299,6 @@
     font: inherit;
     font-size: 0.875rem;
     font-weight: 400;
-  }
-
-  .slides-panel__details textarea {
     min-block-size: 3.25rem;
     max-block-size: 10rem;
     resize: vertical;
@@ -324,8 +318,7 @@
       display: none;
     }
 
-    .slides-panel__details input,
-    .slides-panel__details textarea {
+    .slides-panel__notes textarea {
       font-size: 1rem;
     }
   }

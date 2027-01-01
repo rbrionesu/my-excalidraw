@@ -140,7 +140,7 @@ const PanelButton = ({
   </button>
 );
 
-const SlideFields = ({
+const SlideNotes = ({
   api,
   slide,
   registerCommit,
@@ -151,29 +151,21 @@ const SlideFields = ({
 }) => {
   const { t } = useI18n();
   const { ownerWindow } = useApp();
-  const [draft, setDraft] = useState<{ name?: string; notes?: string }>({});
+  const [draft, setDraft] = useState<string>();
   const draftRef = useRef(draft);
   const slideId = slide.frame.id;
 
-  const change = (field: "name" | "notes", text: string) => {
-    draftRef.current = { ...draftRef.current, [field]: text };
-    setDraft(draftRef.current);
-  };
-
   const save = useCallback(() => {
-    const patch = draftRef.current;
-    draftRef.current = {};
-    if (
-      !api.isDestroyed &&
-      (patch.name !== undefined || patch.notes !== undefined)
-    ) {
-      updateSlide(api, slideId, patch);
+    const notes = draftRef.current;
+    draftRef.current = undefined;
+    if (!api.isDestroyed && notes !== undefined) {
+      updateSlide(api, slideId, { notes });
     }
   }, [api, slideId]);
 
   const commit = useCallback(() => {
     save();
-    setDraft({});
+    setDraft(undefined);
   }, [save]);
 
   useLayoutEffect(() => {
@@ -186,7 +178,7 @@ const SlideFields = ({
 
   useEffect(() => {
     const commitPending = () => {
-      if (Object.keys(draftRef.current).length) {
+      if (draftRef.current !== undefined) {
         flushSync(commit);
       }
     };
@@ -210,37 +202,21 @@ const SlideFields = ({
     };
   }, [commit, ownerWindow]);
 
-  const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      commit();
-    }
-  };
-
   return (
-    <div className="slides-panel__details" onBlur={handleBlur}>
-      <label>
-        <span>{t("presentation.slideName")}</span>
-        <input
-          value={draft.name ?? slide.frame.name ?? ""}
-          placeholder={t("presentation.untitledSlide")}
-          onChange={(event) => change("name", event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.currentTarget.blur();
-            }
-          }}
-        />
-      </label>
-      <label>
-        <span>{t("presentation.slideNotes")}</span>
-        <textarea
-          rows={3}
-          value={draft.notes ?? slide.notes}
-          placeholder={t("presentation.notesPlaceholder")}
-          onChange={(event) => change("notes", event.currentTarget.value)}
-        />
-      </label>
-    </div>
+    <label className="slides-panel__notes">
+      <span>{t("presentation.slideNotes")}</span>
+      <textarea
+        rows={3}
+        value={draft ?? slide.notes}
+        placeholder={t("presentation.notesPlaceholder")}
+        onBlur={commit}
+        onChange={(event) => {
+          const notes = event.currentTarget.value;
+          draftRef.current = notes;
+          setDraft(notes);
+        }}
+      />
+    </label>
   );
 };
 
@@ -506,7 +482,7 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
                 }}
               />
             </div>
-            <SlideFields
+            <SlideNotes
               key={active.frame.id}
               api={api}
               slide={active}
