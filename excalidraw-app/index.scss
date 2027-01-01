@@ -2,8 +2,19 @@
   --color-primary-contrast-offset: #625ee0;
 
   .sidebar-trigger.slides-trigger {
-    width: var(--lg-button-size);
     padding: 0;
+  }
+
+  &:not(.excalidraw--mobile) .sidebar-trigger.slides-trigger {
+    width: var(--lg-button-size);
+  }
+
+  &.excalidraw--mobile .slides-panel {
+    inset-block-start: calc(
+      var(--editor-container-padding) +
+        var(--mobile-action-button-size, var(--default-button-size)) + 0.5rem
+    );
+    border-top: 1px solid var(--sidebar-border-color);
   }
 
   .dropdown-menu .dropdown-menu-item.add-slide-frame {

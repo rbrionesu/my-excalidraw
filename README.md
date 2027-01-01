@@ -18,10 +18,10 @@ Switching boards starts a fresh undo history. Duplicate a board first if you wan
 
 Choose **Slides → Add slide frame** from the main menu to insert and focus a 1600 × 900 slide. The same action is available under **More tools** and in the command palette. Draw inside the frame with the usual editor tools.
 
-Open **Slides → Manage slides** or search for **Slides** in the command palette to organize the presentation. To reuse a drawing, select its frame and choose **Convert selected frame** in the panel. The frame keeps its size and contents. Ordinary frames stay out of the presentation.
+On a board with slides, click **Slides** next to **Library** to open or close the panel. You can also choose **Slides → Manage slides** from the main menu or search for **Slides** in the command palette. To reuse a drawing, select its frame and choose **Convert selected frame** in the panel. The frame keeps its size and contents. Ordinary frames stay out of the presentation.
 
 - Select a thumbnail to focus the slide, edit its speaker notes, duplicate it, hide it or delete it with its contents. Drag the handle or use the arrow buttons to change playback order without moving the frames on the canvas.
-- To rename a slide, double-click its frame title on the canvas or right-click the frame and choose **Rename frame**. Type the new name and press **Enter**. The slide list updates as you type.
+- Click a title in the slide list to rename it. Press **Enter** or leave the field to save. Press **Escape** to cancel. You can also double-click the frame title on the canvas or right-click the frame and choose **Rename frame**.
 - Choose **Present** to start at the selected slide. Hidden slides are skipped. **Presenter view** opens a second window with speaker notes, a timer and previews of the current and next slides. Allow pop-ups for localhost and share only the slideshow window with your audience. If the board contains speaker notes, the Slides panel closes when playback starts so the notes stay out of view when you exit.
 - Navigate with the arrow keys, Page Up, Page Down, Home or End. Press **L** for the laser pointer. Use the fullscreen button to expand the slideshow. Escape leaves fullscreen, then exits the slideshow.
 
