@@ -1,6 +1,14 @@
 # Working on my-excalidraw
 
-This independent MIT-licensed fork is intended for local use and personal workflows. Preserve upstream attribution, license notices, and local file compatibility. Keep the interface minimal. Do not add tracking, promotions, or dependencies on hosted accounts.
+This is an independent MIT-licensed fork. Preserve upstream attribution and license notices.
+
+## Project scope
+
+- Build a minimal drawing editor for personal use on localhost. The primary app is `excalidraw-app`, served on port 5178.
+- Keep drawing, editing, and saving usable without a hosted account or remote backend. Do not add tracking, promotions, or hosted collaboration services.
+- Preserve browser autosave, local images and libraries, synchronization between tabs, editable `.excalidraw` files, and PNG and SVG export. Keep existing drawings readable.
+- Distinguish unused app code from shared editor APIs and file compatibility paths. Check consumers before removing code.
+- For performance changes, report comparable before and after measurements with the workload, sample count, and reproduction command.
 
 ## Writing and commits
 
