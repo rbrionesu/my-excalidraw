@@ -79,8 +79,8 @@ export default function Page() {
 
 See the local examples for complete setups:
 
-- [examples/with-nextjs](https://github.com/excalidraw/excalidraw/tree/master/examples/with-nextjs)
-- [examples/with-script-in-browser](https://github.com/excalidraw/excalidraw/tree/master/examples/with-script-in-browser)
+- [examples/with-nextjs](../../examples/with-nextjs)
+- [examples/with-script-in-browser](../../examples/with-script-in-browser)
 
 ## LLM / agent tips
 
@@ -133,12 +133,12 @@ Try the [CodeSandbox example](https://codesandbox.io/p/sandbox/github/excalidraw
 
 ## Integration
 
-Read the [integration docs](https://plus.excalidraw.com/docs/sdk/excalidraw/integration).
+Read the [integration docs](../../dev-docs/docs/@excalidraw/excalidraw/integration.mdx).
 
 ## API
 
-Read the [API docs](https://plus.excalidraw.com/docs/sdk/excalidraw/api).
+Read the [API docs](../../dev-docs/docs/@excalidraw/excalidraw/api/api-intro.mdx).
 
 ## Contributing
 
-Read the [contributing docs](https://plus.excalidraw.com/docs/sdk/contributing).
+Read the [contributing docs](../../CONTRIBUTING.md).

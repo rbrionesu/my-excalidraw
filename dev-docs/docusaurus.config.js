@@ -16,8 +16,8 @@ const config = {
   onBrokenLinks: "throw",
   onBrokenMarkdownLinks: "warn",
   favicon: "img/favicon.png",
-  organizationName: "Excalidraw", // Usually your GitHub org/user name.
-  projectName: "excalidraw", // Usually your repo name.
+  organizationName: "rbrionesu",
+  projectName: "my-excalidraw",
 
   // Even if you don't use internalization, you can use this field to set useful
   // metadata like html lang. For example, if your site is Chinese, you may want
@@ -34,9 +34,8 @@ const config = {
       ({
         docs: {
           sidebarPath: require.resolve("./sidebars.js"),
-          // Please change this to your repo.
           editUrl:
-            "https://github.com/excalidraw/excalidraw/tree/master/dev-docs/",
+            "https://github.com/rbrionesu/my-excalidraw/tree/master/dev-docs/",
           showLastUpdateAuthor: true,
           showLastUpdateTime: true,
         },
@@ -66,12 +65,7 @@ const config = {
             label: "Docs",
           },
           {
-            to: "https://plus.excalidraw.com/blog",
-            label: "Blog",
-            position: "left",
-          },
-          {
-            to: "https://github.com/excalidraw/excalidraw",
+            to: "https://github.com/rbrionesu/my-excalidraw",
             label: "GitHub",
             position: "right",
           },
@@ -110,12 +104,8 @@ const config = {
             title: "More",
             items: [
               {
-                label: "Blog",
-                to: "https://plus.excalidraw.com/blog",
-              },
-              {
                 label: "GitHub",
-                to: "https://github.com/excalidraw/excalidraw",
+                to: "https://github.com/rbrionesu/my-excalidraw",
               },
             ],
           },
