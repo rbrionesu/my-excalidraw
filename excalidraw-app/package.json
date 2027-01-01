@@ -30,7 +30,6 @@
     "@excalidraw/common": "workspace:*",
     "@excalidraw/element": "workspace:*",
     "@excalidraw/excalidraw": "workspace:*",
-    "@excalidraw/history": "workspace:*",
     "@excalidraw/math": "workspace:*",
     "i18next-browser-languagedetector": "6.1.4",
     "idb-keyval": "6.0.3",

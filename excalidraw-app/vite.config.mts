@@ -1,8 +1,5 @@
-import path from "path";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-import svgrPlugin from "vite-plugin-svgr";
-import { ViteEjsPlugin } from "vite-plugin-ejs";
 import { VitePWA } from "vite-plugin-pwa";
 import checker from "vite-plugin-checker";
 import { createHtmlPlugin } from "vite-plugin-html";
@@ -153,6 +150,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: Number(envVars.VITE_APP_PORT || 5178),
+      hmr: envVars.VITE_APP_DEV_DISABLE_LIVE_RELOAD !== "true",
       host: "localhost",
       strictPort: true,
     },
@@ -229,8 +227,6 @@ export default defineConfig(({ mode }) => {
           badgeStyle: "margin-bottom: 4rem; margin-left: 1rem",
         },
       }),
-      svgrPlugin(),
-      ViteEjsPlugin(),
       VitePWA({
         registerType: "autoUpdate",
         devOptions: {
@@ -242,8 +238,6 @@ export default defineConfig(({ mode }) => {
           navigateFallbackAllowlist: [/^\/(\?|$)/],
           // don't precache fonts, locales and separate chunks
           globIgnores: [
-            "404.html",
-            "fonts.css",
             "**/locales/**",
             "service-worker.js",
             "**/*.chunk-*.js",
@@ -275,16 +269,6 @@ export default defineConfig(({ mode }) => {
                 },
                 cacheableResponse: {
                   statuses: [200],
-                },
-              },
-            },
-            {
-              urlPattern: new RegExp("fonts.css"),
-              handler: "StaleWhileRevalidate",
-              options: {
-                cacheName: "fonts",
-                expiration: {
-                  maxEntries: 50,
                 },
               },
             },
