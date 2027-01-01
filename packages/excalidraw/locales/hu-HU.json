@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "Regisztráció",
-    "signIn": "Bejelentkezés",
-    "upgrade": "Frissítés",
     "paste": "Beillesztés",
     "pasteAsPlaintext": "Beillesztés formázatlan szövegként",
     "pasteCharts": "Grafikon beillesztése",
@@ -456,13 +453,9 @@
     "disk_button": "Mentés fájlba",
     "link_title": "Megosztható hivatkozás",
     "link_details": "Exportálás csak olvasható hivatkozásként.",
-    "link_button": "Exportálás hivatkozásba",
-    "excalidrawplus_description": "Mentse el a jelenetet az Excalidraw+ munkaterületére.",
-    "excalidrawplus_button": "Exportálás",
-    "excalidrawplus_exportError": "Jelenleg nem lehet exportálni az Excalidraw+-ba..."
+    "link_button": "Exportálás hivatkozásba"
   },
   "helpDialog": {
-    "blog": "Olvasd a blogunkat",
     "click": "kattintás",
     "deepSelect": "Mély kijelölés",
     "deepBoxSelect": "Mély kijelölés a dobozon belül, és a húzás megakadályozása",
@@ -615,7 +608,6 @@
       "center_heading": "A rajzaid a böngésződ tárhelyén vannak mentve.",
       "center_heading_line2": "A böngésző tárhelye váratlanul törlődhet.",
       "center_heading_line3": "Rendszeresen mentsd fájlba a munkádat, hogy ne veszítsd el.",
-      "center_heading_plus": "Inkább az Excalidraw+ oldalra szerettél volna menni?",
       "menuHint": "Exportálás, beállítások, nyelvek, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Mentés lemezre",
         "button": "Mentés lemezre",
         "description": "Exportáld a jelenet adatait egy fájlba, amelyből később importálhatod."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportálás az Excalidraw+-ba",
-        "description": "Mentsd el a jelenetet az Excalidraw+ munkaterületedre."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "Mermaid szintaktikai hiba"
     },
     "rateLimit": {
-      "messageLimit": "Elérted az ingyenes csomag AI-korlátját. Több lehetőségért próbáld ki az Excalidraw+-t, vagy gyere vissza holnap.",
       "generalRateLimit": "Lassan a testtel, túl gyors vagy nekünk! Várj egy kicsit, mielőtt újra próbálkozol.",
       "messageLimitInputPlaceholder": "Elérted az üzenetkorlátot"
-    },
-    "upsellBtnLabel": "Frissítés Plus csomagra"
+    }
   },
   "quickSearch": {
     "placeholder": "Gyorskeresés"
@@ -785,16 +770,5 @@
     "spacebar": "Szóköz",
     "delete": "Delete",
     "mmb": "Görgő"
-  },
-  "promoBanner": {
-    "presentations": "Prezentációk",
-    "mcp": "Rajzolj AI-jal",
-    "comments": "Megjegyzések",
-    "teams": "Csapatmunka",
-    "voiceChat": "Hangcsevegés",
-    "withExcalidrawPlus": "Excalidraw+-szal",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "embernek & AI-nak"
   }
 }

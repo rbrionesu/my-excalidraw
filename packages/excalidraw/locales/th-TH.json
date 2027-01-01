@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "สมัครสมาชิก",
-    "signIn": "เข้าสู่ระบบ",
-    "upgrade": "อัปเกรด",
     "paste": "วาง",
     "pasteAsPlaintext": "วางโดยไม่มีการจัดรูปแบบ",
     "pasteCharts": "วางแผนภูมิ",
@@ -456,13 +453,9 @@
     "disk_button": "บันทึกเป็นไฟล์",
     "link_title": "ลิงก์ที่สามารถแชร์ได้",
     "link_details": "ส่งออกเป็นลิงก์แบบอ่านอย่างเดียว",
-    "link_button": "ส่งออกไปยังไฟล์",
-    "excalidrawplus_description": "บันทึกฉากไปยังพื้นที่ทำงาน Excalidraw+ ของคุณ",
-    "excalidrawplus_button": "ส่งออก",
-    "excalidrawplus_exportError": "ไม่สามารถส่งออกไปที่ Excalidraw+ ได้ในขณะนี้"
+    "link_button": "ส่งออกไปยังไฟล์"
   },
   "helpDialog": {
-    "blog": "อ่านบล็อกของพวกเรา",
     "click": "คลิก",
     "deepSelect": "การเลือเชิงลึก",
     "deepBoxSelect": "เลือกเชิงลึกภายในกรอบการเลือก และป้องกันการลาก",
@@ -615,7 +608,6 @@
       "center_heading": "ภาพวาดของคุณถูกบันทึกไว้ในพื้นที่จัดเก็บข้อมูลของเบราว์เซอร์",
       "center_heading_line2": "พื้นที่จัดเก็บข้อมูลของเบราว์เซอร์อาจถูกล้างได้โดยไม่คาดคิด",
       "center_heading_line3": "บันทึกงานของคุณเป็นไฟล์เป็นประจำเพื่อไม่ให้สูญหาย",
-      "center_heading_plus": "คุณต้องการไปที่ Excalidraw+ แทนหรือไม่?",
       "menuHint": "ส่งออก การตั้งค่า ภาษา ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "บันทึกไปยังดิสก์",
         "button": "บันทึกไปยังดิสก์",
         "description": "ส่งออกข้อมูลฉากเป็นไฟล์ที่สามารถนำเข้าได้ภายหลัง"
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "นำออกไปยัง Excalidraw+",
-        "description": "บันทึกฉากไปยังพื้นที่ทำงาน Excalidraw+ ของคุณ"
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "ไวยากรณ์ Mermaid ผิดพลาด"
     },
     "rateLimit": {
-      "messageLimit": "คุณใช้ AI ครบโควตาของแผนฟรีแล้ว ลองใช้ Excalidraw+ เพื่อใช้งานได้มากขึ้น หรือกลับมาใหม่พรุ่งนี้",
       "generalRateLimit": "ใจเย็น ๆ ก่อน คุณส่งคำขอเร็วเกินไป! โปรดรอสักครู่แล้วลองอีกครั้ง",
       "messageLimitInputPlaceholder": "คุณส่งข้อความครบตามจำนวนที่กำหนดแล้ว"
-    },
-    "upsellBtnLabel": "อัปเกรดบัญชีเป็นแบบ Plus"
+    }
   },
   "quickSearch": {
     "placeholder": "ค้นหาด่วน"
@@ -785,16 +770,5 @@
     "spacebar": "อวกาศ",
     "delete": "ลบ",
     "mmb": "ล้อเมาส์"
-  },
-  "promoBanner": {
-    "presentations": "",
-    "mcp": "",
-    "comments": "",
-    "teams": "",
-    "voiceChat": "",
-    "withExcalidrawPlus": "",
-    "excalidrawPlusMcp": "",
-    "cli": "",
-    "cliTagline": ""
   }
 }

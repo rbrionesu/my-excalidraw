@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "Registrer deg",
-    "signIn": "Logg inn",
-    "upgrade": "Oppgrader",
     "paste": "Lim inn",
     "pasteAsPlaintext": "Lim inn som rein tekst",
     "pasteCharts": "Lim inn diagram",
@@ -456,13 +453,9 @@
     "disk_button": "Lagre til fil",
     "link_title": "Deleleg lenke",
     "link_details": "Eksporter som skrivebeskytta lenke.",
-    "link_button": "Eksporter til lenke",
-    "excalidrawplus_description": "Lagre scena til Excalidraw+-arbeidsområdet ditt.",
-    "excalidrawplus_button": "Eksporter",
-    "excalidrawplus_exportError": "Kunne ikkje eksportere til Excalidraw+ akkurat no..."
+    "link_button": "Eksporter til lenke"
   },
   "helpDialog": {
-    "blog": "Les bloggen vår",
     "click": "klikk",
     "deepSelect": "Marker djupt",
     "deepBoxSelect": "Marker djupt inni boksen og forhindr flytting",
@@ -615,7 +608,6 @@
       "center_heading": "Teikningane dine vert lagra i lagringsområdet til nettlesaren din.",
       "center_heading_line2": "Lagringsområdet til nettlesaren kan verte tømt uventa.",
       "center_heading_line3": "Lagre arbeidet jamleg i ei fil, så du ikkje mistar det.",
-      "center_heading_plus": "Ville du heller gå til Excalidraw+?",
       "menuHint": "Eksporter, innstillingar, språk …"
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Lagre på disk",
         "button": "Lagre på disk",
         "description": "Eksporter scenedata til ei fil du kan importere seinare."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Eksporter til Excalidraw+",
-        "description": "Lagre scenen i Excalidraw+-arbeidsområdet ditt."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "Syntaksfeil i Mermaid"
     },
     "rateLimit": {
-      "messageLimit": "Du har nådd KI-grensa på gratisplanen. Prøv Excalidraw+ for meir, eller kom tilbake i morgon.",
       "generalRateLimit": "Ro ned litt, du er for rask for oss! Vent litt før du prøver igjen.",
       "messageLimitInputPlaceholder": "Du har nådd meldingsgrensa"
-    },
-    "upsellBtnLabel": "Oppgrader til Plus"
+    }
   },
   "quickSearch": {
     "placeholder": "Hurtigsøk"
@@ -785,16 +770,5 @@
     "spacebar": "Mellomrom",
     "delete": "Slett",
     "mmb": "Rullehjul"
-  },
-  "promoBanner": {
-    "presentations": "Presenter",
-    "mcp": "Teikn med KI",
-    "comments": "Kommenter",
-    "teams": "Arbeid i team",
-    "voiceChat": "Taleanrop",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "for folk & KI"
   }
 }

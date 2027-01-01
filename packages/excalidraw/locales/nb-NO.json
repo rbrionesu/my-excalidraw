@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "Registrer deg",
-    "signIn": "Logg inn",
-    "upgrade": "Oppgrader",
     "paste": "Lim inn",
     "pasteAsPlaintext": "Lim inn som klartekst",
     "pasteCharts": "Lim inn diagrammer",
@@ -456,13 +453,9 @@
     "disk_button": "Lagre til fil",
     "link_title": "Delbar lenke",
     "link_details": "Eksporter som en skrivebeskyttet lenke.",
-    "link_button": "Eksporter til lenke",
-    "excalidrawplus_description": "Lagre scenen til ditt Excalidraw+ arbeidsområde.",
-    "excalidrawplus_button": "Eksporter",
-    "excalidrawplus_exportError": "Kunne ikke eksportere til Excalidraw+ for øyeblikket..."
+    "link_button": "Eksporter til lenke"
   },
   "helpDialog": {
-    "blog": "Les bloggen vår",
     "click": "klikk",
     "deepSelect": "Marker dypt",
     "deepBoxSelect": "Marker dypt innad i boks og forhindre flytting",
@@ -615,7 +608,6 @@
       "center_heading": "Tegningene dine lagres i nettleserens lagringsområde.",
       "center_heading_line2": "Nettleserlagringen kan tømmes uventet.",
       "center_heading_line3": "Lagre arbeidet ditt i en fil regelmessig for å unngå å miste det.",
-      "center_heading_plus": "Ønsker du å gå til Excalidraw+ i stedet?",
       "menuHint": "Eksporter, innstillinger, språk, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Lagre til disk",
         "button": "Lagre til disk",
         "description": "Eksporter scene-dataene til en fil som du kan importere fra senere."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Eksporter til Excalidraw+",
-        "description": "Lagre scenen til ditt Excalidraw+-arbeidsområde."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "Mermaid-syntaksfeil"
     },
     "rateLimit": {
-      "messageLimit": "Du har nådd KI-grensen på gratisplanen. Prøv Excalidraw+ for mer eller kom tilbake i morgen.",
       "generalRateLimit": "Ta det med ro, du er for rask for oss! Vent et øyeblikk før du prøver igjen.",
       "messageLimitInputPlaceholder": "Du har nådd meldingsgrensen"
-    },
-    "upsellBtnLabel": "Oppgrader til Plus"
+    }
   },
   "quickSearch": {
     "placeholder": "Hurtigsøk"
@@ -785,16 +770,5 @@
     "spacebar": "Mellomrom",
     "delete": "Slett",
     "mmb": "Rullehjul"
-  },
-  "promoBanner": {
-    "presentations": "Presenter",
-    "mcp": "Tegn med KI",
-    "comments": "Kommenter",
-    "teams": "Jobb i team",
-    "voiceChat": "Taleanrop",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "for folk & KI"
   }
 }

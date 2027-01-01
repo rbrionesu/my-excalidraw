@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
     "paste": "دانانەوە",
     "pasteAsPlaintext": "دایبنێ وەک دەقی سادە",
     "pasteCharts": "دانانەوەی خشتەکان",
@@ -456,13 +453,9 @@
     "disk_button": "پاشەکەوت بکە بۆ فایل",
     "link_title": "بەستەری هاوبەشیپێکردن",
     "link_details": "ناردن وەک بەستەری تەنها-خوێندنەوە.",
-    "link_button": "هەناردەکردن بۆ بەستەر",
-    "excalidrawplus_description": "دیمەنەکە لە شوێنی کارکردنی Excalidraw+ هەڵبگرە.",
-    "excalidrawplus_button": "هەناردەکردن",
-    "excalidrawplus_exportError": "لەم ساتەدا نەتوانرا هەناردە بکرێت بۆ Excalidrow+..."
+    "link_button": "هەناردەکردن بۆ بەستەر"
   },
   "helpDialog": {
-    "blog": "بلۆگەکەمان بخوێنەوە",
     "click": "گرتە",
     "deepSelect": "دەستنیشانکردنی قوڵ",
     "deepBoxSelect": "لەناو بۆکسەکەدا بە قووڵی هەڵبژێرە، و ڕێگری لە ڕاکێشان بکە",
@@ -615,7 +608,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "ویستت بڕۆیت بۆ Excalidraw+?",
       "menuHint": "هەناردەکردن، ڕێکخستنەکان، زمانەکان، ..."
     },
     "defaults": {
@@ -645,11 +637,6 @@
         "description": ""
       },
       "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
         "title": "",
         "button": "",
         "description": ""
@@ -730,11 +717,9 @@
       "mermaidParseError": ""
     },
     "rateLimit": {
-      "messageLimit": "",
       "generalRateLimit": "",
       "messageLimitInputPlaceholder": ""
-    },
-    "upsellBtnLabel": ""
+    }
   },
   "quickSearch": {
     "placeholder": ""
@@ -785,16 +770,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "پێشکەشکردن",
-    "mcp": "کێشان بە AI",
-    "comments": "نووسینی لێدوان",
-    "teams": "کاری تیمی",
-    "voiceChat": "چاتی دەنگی",
-    "withExcalidrawPlus": "بە Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "بۆ مرۆڤ و AI"
   }
 }

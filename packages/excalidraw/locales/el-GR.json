@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
     "paste": "Επικόλληση",
     "pasteAsPlaintext": "Επικόλληση ως απλό κείμενο",
     "pasteCharts": "Επικόλληση γραφημάτων",
@@ -456,13 +453,9 @@
     "disk_button": "Αποθήκευση σε αρχείο",
     "link_title": "Κοινόχρηστος σύνδεσμος",
     "link_details": "Εξαγωγή ως σύνδεσμο μόνο για ανάγνωση.",
-    "link_button": "Εξαγωγή σε Σύνδεση",
-    "excalidrawplus_description": "Αποθηκεύστε τη σκηνή στο χώρο εργασίας σας Excalidraw+.",
-    "excalidrawplus_button": "Εξαγωγή",
-    "excalidrawplus_exportError": "Δεν ήταν δυνατή η εξαγωγή στο Excalidraw+ αυτή τη στιγμή..."
+    "link_button": "Εξαγωγή σε Σύνδεση"
   },
   "helpDialog": {
-    "blog": "Διαβάστε το Blog μας",
     "click": "κλικ",
     "deepSelect": "Βαθιά επιλογή",
     "deepBoxSelect": "Βαθιά επιλογή μέσα στο πλαίσιο και αποτροπή συρσίματος",
@@ -615,7 +608,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "Μήπως θέλατε να πάτε στο Excalidraw+;",
       "menuHint": "Εξαγωγή, προτιμήσεις, γλώσσες, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Αποθήκευση στο δίσκο",
         "button": "Αποθήκευση στο δίσκο",
         "description": "Εξαγωγή δεδομένων σκηνής σε ένα αρχείο από το οποίο μπορείτε να εισάγετε αργότερα."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Εξαγωγή σε Excalidraw+",
-        "description": "Αποθηκεύστε τη σκηνή στο χώρο εργασίας σας Excalidraw+."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": ""
     },
     "rateLimit": {
-      "messageLimit": "",
       "generalRateLimit": "",
       "messageLimitInputPlaceholder": ""
-    },
-    "upsellBtnLabel": ""
+    }
   },
   "quickSearch": {
     "placeholder": "Γρήγορη αναζήτηση"
@@ -785,16 +770,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "Παρουσίαση",
-    "mcp": "Σχέδια με ΤΝ",
-    "comments": "Σχόλια",
-    "teams": "Ομάδες",
-    "voiceChat": "Κλήσεις ήχου",
-    "withExcalidrawPlus": "στο Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "για άτομα & ΤΝ"
   }
 }

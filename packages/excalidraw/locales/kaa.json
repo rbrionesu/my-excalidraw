@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
     "paste": "Qoyıw",
     "pasteAsPlaintext": "Ápiwayı tekst retinde qoyıw",
     "pasteCharts": "Diagrammalardı qoyıw",
@@ -456,13 +453,9 @@
     "disk_button": "Faylǵa saqlaw",
     "link_title": "",
     "link_details": "",
-    "link_button": "Siltemege eksportlaw",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "Eksportlaw",
-    "excalidrawplus_exportError": ""
+    "link_button": "Siltemege eksportlaw"
   },
   "helpDialog": {
-    "blog": "Biziń blogtı oqıń",
     "click": "basıw",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -615,7 +608,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": "Eksportlaw, sazlawlar, tiller, ..."
     },
     "defaults": {
@@ -647,11 +639,6 @@
       "saveToDisk": {
         "title": "Diskke saqlaw",
         "button": "Diskke saqlaw",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
         "description": ""
       }
     },
@@ -730,11 +717,9 @@
       "mermaidParseError": ""
     },
     "rateLimit": {
-      "messageLimit": "",
       "generalRateLimit": "",
       "messageLimitInputPlaceholder": ""
-    },
-    "upsellBtnLabel": ""
+    }
   },
   "quickSearch": {
     "placeholder": ""
@@ -785,16 +770,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "",
-    "mcp": "",
-    "comments": "",
-    "teams": "",
-    "voiceChat": "",
-    "withExcalidrawPlus": "",
-    "excalidrawPlusMcp": "",
-    "cli": "",
-    "cliTagline": ""
   }
 }

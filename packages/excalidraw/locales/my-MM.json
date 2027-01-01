@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
     "paste": "ထား",
     "pasteAsPlaintext": "",
     "pasteCharts": "",
@@ -456,13 +453,9 @@
     "disk_button": "",
     "link_title": "",
     "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "",
-    "excalidrawplus_exportError": ""
+    "link_button": ""
   },
   "helpDialog": {
-    "blog": "",
     "click": "",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -615,7 +608,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {
@@ -645,11 +637,6 @@
         "description": ""
       },
       "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
         "title": "",
         "button": "",
         "description": ""
@@ -730,11 +717,9 @@
       "mermaidParseError": ""
     },
     "rateLimit": {
-      "messageLimit": "",
       "generalRateLimit": "",
       "messageLimitInputPlaceholder": ""
-    },
-    "upsellBtnLabel": ""
+    }
   },
   "quickSearch": {
     "placeholder": ""
@@ -785,16 +770,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "တင်ပြမှု",
-    "mcp": "AI ဖြင့်ရေးဆွဲ",
-    "comments": "မှတ်ချက်ပေး",
-    "teams": "အဖွဲ့လိုက်လုပ်",
-    "voiceChat": "အသံခေါ်ဆိုမှု",
-    "withExcalidrawPlus": "Excalidraw+ ဖြင့်",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "လူနှင့် AI အတွက်"
   }
 }

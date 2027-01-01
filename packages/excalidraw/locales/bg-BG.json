@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
     "paste": "Постави",
     "pasteAsPlaintext": "Постави като обикновен текст",
     "pasteCharts": "Постави графики",
@@ -456,13 +453,9 @@
     "disk_button": "Запази като файл",
     "link_title": "Връзка за споделяне",
     "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "Експорт",
-    "excalidrawplus_exportError": ""
+    "link_button": ""
   },
   "helpDialog": {
-    "blog": "Прочетете нашия блог",
     "click": "клик",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -615,7 +608,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": "Експорт, предпочитания, езици, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Запази към диск",
         "button": "Запази към диск",
         "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Експортирай към Excalidraw+",
-        "description": "Запази сцената към Excalidraw+ работното място."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": ""
     },
     "rateLimit": {
-      "messageLimit": "",
       "generalRateLimit": "",
       "messageLimitInputPlaceholder": ""
-    },
-    "upsellBtnLabel": ""
+    }
   },
   "quickSearch": {
     "placeholder": ""
@@ -785,16 +770,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "Презентации",
-    "mcp": "Рисувай с ИИ",
-    "comments": "Коментари",
-    "teams": "Работа в екип",
-    "voiceChat": "Гласов чат",
-    "withExcalidrawPlus": "в Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "за хора и ИИ"
   }
 }

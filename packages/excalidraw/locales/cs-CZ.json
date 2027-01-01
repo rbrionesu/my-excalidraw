@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "Zaregistrovat se",
-    "signIn": "Přihlásit se",
-    "upgrade": "Upgradovat",
     "paste": "Vložit",
     "pasteAsPlaintext": "Vložit jako prostý text",
     "pasteCharts": "Vložit grafy",
@@ -456,13 +453,9 @@
     "disk_button": "Uložit do souboru",
     "link_title": "Odkaz pro sdílení",
     "link_details": "Exportovat jako odkaz pouze pro čtení.",
-    "link_button": "Exportovat do odkazu",
-    "excalidrawplus_description": "Uložit scénu do vašeho pracovního prostoru Excalidraw+.",
-    "excalidrawplus_button": "Exportovat",
-    "excalidrawplus_exportError": "Export do Excalidraw+ se v tuto chvíli nezdařil..."
+    "link_button": "Exportovat do odkazu"
   },
   "helpDialog": {
-    "blog": "Přečtěte si náš blog",
     "click": "kliknutí",
     "deepSelect": "Hluboký výběr",
     "deepBoxSelect": "Hluboký výběr uvnitř boxu a zabránění táhnnutí",
@@ -615,7 +608,6 @@
       "center_heading": "Vaše kresby se ukládají do úložiště vašeho prohlížeče.",
       "center_heading_line2": "Úložiště prohlížeče může být nečekaně vymazáno.",
       "center_heading_line3": "Pravidelně ukládejte svou práci do souboru, abyste o ni nepřišli.",
-      "center_heading_plus": "Chcete místo toho přejít na Excalidraw+?",
       "menuHint": "Export, nastavení, jazyky, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Uložit na disk",
         "button": "Uložit na disk",
         "description": "Exportovat data scény do souboru, ze kterého můžete později importovat."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportovat do Excalidraw+",
-        "description": "Uložit scénu do vašeho pracovního prostoru Excalidraw+."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "Chyba v syntaxi Mermaid"
     },
     "rateLimit": {
-      "messageLimit": "Vyčerpali jste limit AI v bezplatném tarifu. Pro více vyzkoušejte Excalidraw+, nebo se vraťte zítra.",
       "generalRateLimit": "Zpomalte, jste na nás moc rychlí! Před dalším pokusem prosím chvíli počkejte.",
       "messageLimitInputPlaceholder": "Dosáhli jste limitu zpráv"
-    },
-    "upsellBtnLabel": "Přejít na Plus"
+    }
   },
   "quickSearch": {
     "placeholder": "Rychlé vyhledávání"
@@ -785,16 +770,5 @@
     "spacebar": "Mezerník",
     "delete": "Delete",
     "mmb": "Kolečko myši"
-  },
-  "promoBanner": {
-    "presentations": "Prezentace",
-    "mcp": "Kreslete s AI",
-    "comments": "Komentáře",
-    "teams": "Týmová práce",
-    "voiceChat": "Hlasový chat",
-    "withExcalidrawPlus": "v Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pro lidi i AI"
   }
 }

@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "साइन अप करें",
-    "signIn": "साइन इन करें",
-    "upgrade": "अपग्रेड करें",
     "paste": "पेस्ट",
     "pasteAsPlaintext": "सादे पाठ के रूप में चिपकाएं",
     "pasteCharts": "चार्ट चिपकाएँ",
@@ -456,13 +453,9 @@
     "disk_button": "फ़ाइल में सुरक्षित करें",
     "link_title": "साझा करने योग्य कड़ी",
     "link_details": "केवल पढ़ी जा सके ऐसी कड़ी में निर्यात करें",
-    "link_button": "कड़ी स्वरूप में निर्यात करे",
-    "excalidrawplus_description": "दृश्य को एक्सकालीड्रॉप्लस कार्यस्थल में सुरक्षित रखें",
-    "excalidrawplus_button": "निर्यात",
-    "excalidrawplus_exportError": "इस वक्त एक्सकालीड्रॉप्लस में निर्यात नहीं किया जा सका..."
+    "link_button": "कड़ी स्वरूप में निर्यात करे"
   },
   "helpDialog": {
-    "blog": "हमारा ब्लॉग पढे",
     "click": "क्लिक करें",
     "deepSelect": "गहरा चयन",
     "deepBoxSelect": "बक्से के अंदर गहरा चयन करे और घसीटने की रोकथाम करे",
@@ -615,7 +608,6 @@
       "center_heading": "आपके चित्र आपके ब्राउज़र के संग्रहण में सहेजे जाते हैं।",
       "center_heading_line2": "ब्राउज़र संग्रहण अनपेक्षित रूप से साफ़ हो सकता है।",
       "center_heading_line3": "अपना काम खोने से बचने के लिए उसे नियमित रूप से किसी फ़ाइल में सुरक्षित करें।",
-      "center_heading_plus": "बजाय आपको एक्स-काली-ड्रॉ-प्लस पर जाना है?",
       "menuHint": "निर्यात, पसंद, भाषायें, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "डिस्क में सम्हाले",
         "button": "डिस्क में सम्हाले",
         "description": "दृष्य डेटा बाहरी फ़ाइल में निर्यात करे, जहाँसे आप उसे पुनः आयात कर सकते हो"
-      },
-      "excalidrawPlus": {
-        "title": "एक्स-काली-ड्रॉ-प्लस",
-        "button": "एकस-काल-ड्रॉ-प्लस में निर्यात करे",
-        "description": "दृष्य को आपके एक्स-काली-ड्रॉ-प्लस के कर्यस्थल में सम्हाले"
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "Mermaid विन्यास त्रुटि"
     },
     "rateLimit": {
-      "messageLimit": "आप निःशुल्क प्लान की AI सीमा तक पहुँच गए हैं। अधिक के लिए Excalidraw+ आज़माएँ या कल फिर आएँ।",
       "generalRateLimit": "ज़रा रुकिए, आप हमारे लिए कुछ ज़्यादा ही तेज़ हैं! कृपया दोबारा प्रयास करने से पहले थोड़ी देर प्रतीक्षा करें।",
       "messageLimitInputPlaceholder": "आप अपनी संदेश सीमा तक पहुँच गए हैं"
-    },
-    "upsellBtnLabel": "Plus में अपग्रेड करें"
+    }
   },
   "quickSearch": {
     "placeholder": "त्वरित खोज"
@@ -785,16 +770,5 @@
     "spacebar": "स्पेस",
     "delete": "Delete",
     "mmb": "स्क्रॉल व्हील"
-  },
-  "promoBanner": {
-    "presentations": "प्रस्तुतियाँ",
-    "mcp": "AI से चित्र बनाएँ",
-    "comments": "टिप्पणी करें",
-    "teams": "टीम में काम करें",
-    "voiceChat": "वॉइस चैट",
-    "withExcalidrawPlus": "Excalidraw+ में",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "इंसानों व AI के लिए"
   }
 }

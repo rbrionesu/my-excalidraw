@@ -1,8 +1,5 @@
 {
   "labels": {
-    "signUp": "Înscrie-te",
-    "signIn": "Conectează-te",
-    "upgrade": "Treci la un plan superior",
     "paste": "Lipire",
     "pasteAsPlaintext": "Inserare ca text simplu",
     "pasteCharts": "Lipire diagrame",
@@ -456,13 +453,9 @@
     "disk_button": "Salvare în fișier",
     "link_title": "URL partajabil",
     "link_details": "Exportă ca URL doar în citire.",
-    "link_button": "Exportare în URL",
-    "excalidrawplus_description": "Salvează scena în spațiul de lucru Excalidraw+.",
-    "excalidrawplus_button": "Exportare",
-    "excalidrawplus_exportError": "Excalidraw+ nu a putut fi exportat în acest moment..."
+    "link_button": "Exportare în URL"
   },
   "helpDialog": {
-    "blog": "Citește blogul nostru",
     "click": "clic",
     "deepSelect": "Selectare de adâncime",
     "deepBoxSelect": "Selectare de adâncime în casetă și prevenire glisare",
@@ -615,7 +608,6 @@
       "center_heading": "Desenele tale sunt salvate în spațiul de stocare al navigatorului tău.",
       "center_heading_line2": "Spațiul de stocare al navigatorului poate fi șters în mod neașteptat.",
       "center_heading_line3": "Salvează-ți periodic munca într-un fișier pentru a evita pierderea acesteia.",
-      "center_heading_plus": "Ai vrut să mergi în schimb la Excalidraw+?",
       "menuHint": "Exportare, preferințe, limbi, ..."
     },
     "defaults": {
@@ -648,11 +640,6 @@
         "title": "Salvare pe disc",
         "button": "Salvare pe disc",
         "description": "Exportă datele scenei pe un fișier din care poți importa mai târziu."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportare în Excalidraw+",
-        "description": "Salvează scena în spațiul de lucru Excalidraw+."
       }
     },
     "modal": {
@@ -730,11 +717,9 @@
       "mermaidParseError": "Eroare de sintaxă Mermaid"
     },
     "rateLimit": {
-      "messageLimit": "Ai atins limita IA la planul gratuit. Încearcă Excalidraw+ pentru mai multe sau revino mâine.",
       "generalRateLimit": "Stai puțin, te grăbești! Așteaptă un moment înainte de a reîncerca.",
       "messageLimitInputPlaceholder": "Ai atins limita de mesaje"
-    },
-    "upsellBtnLabel": "Actualizare la Plus"
+    }
   },
   "quickSearch": {
     "placeholder": "Căutare rapidă"
@@ -785,16 +770,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Rotiță maus"
-  },
-  "promoBanner": {
-    "presentations": "Prezentări",
-    "mcp": "Desen cu IA",
-    "comments": "Scrie comentarii",
-    "teams": "Lucru în echipă",
-    "voiceChat": "Apeluri vocale",
-    "withExcalidrawPlus": "cu Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pentru tine și IA"
   }
 }
