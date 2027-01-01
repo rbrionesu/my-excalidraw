@@ -13,6 +13,8 @@ pnpm install --frozen-lockfile
 pnpm start
 ```
 
+On Windows, use `pnpm.cmd` in place of `pnpm` if PowerShell blocks scripts.
+
 Open [localhost:3000](http://localhost:3000) in your browser. Press `Ctrl+C` in the terminal to stop the server.
 
 ## Keep your drawings

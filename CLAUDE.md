@@ -1,11 +1,13 @@
 # CLAUDE.md
 
+Follow [AGENTS.md](AGENTS.md) for the rules of this fork.
+
 ## Project Structure
 
 Excalidraw is a **monorepo** with a clear separation between the core library and the application:
 
 - **`packages/excalidraw/`** - Main React component library published to npm as `@excalidraw/excalidraw`
-- **`excalidraw-app/`** - Full-featured web application (excalidraw.com) that uses the library
+- **`excalidraw-app/`** - Local my-excalidraw application
 - **`packages/`** - Core packages: `@excalidraw/common`, `@excalidraw/element`, `@excalidraw/history`, `@excalidraw/math`, `@excalidraw/utils`
 - **`examples/`** - Integration examples (NextJS, browser script)
 
@@ -13,7 +15,7 @@ Excalidraw is a **monorepo** with a clear separation between the core library an
 
 1. **Package Development**: Work in `packages/*` for editor features
 2. **App Development**: Work in `excalidraw-app/` for app-specific features
-3. **Testing**: Always run `pnpm test:update` before committing
+3. **Testing**: Run `pnpm test:app --watch=false` and review any snapshot changes
 4. **Type Safety**: Use `pnpm test:typecheck` to verify TypeScript
 
 ## Development Commands
