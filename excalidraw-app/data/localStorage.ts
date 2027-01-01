@@ -23,7 +23,10 @@ export const importFromLocalStorage = () => {
   let elements: ExcalidrawElement[] = [];
   if (savedElements) {
     try {
-      elements = JSON.parse(savedElements);
+      const parsed = JSON.parse(savedElements);
+      if (Array.isArray(parsed)) {
+        elements = parsed;
+      }
     } catch (error: any) {
       console.error(error);
       // Do nothing because elements array is already empty

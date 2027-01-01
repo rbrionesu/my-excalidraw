@@ -15,6 +15,12 @@ describe("Local editor", () => {
     localStorage.clear();
   });
 
+  it("opens an empty editor for a null drawing in browser storage", async () => {
+    localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, "null");
+    const editor = await render(<ExcalidrawApp />);
+    expect(editor.getByText("my-excalidraw")).toBeVisible();
+  });
+
   it("migrates a saved drawing only once when opening it", async () => {
     localStorage.setItem(
       STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
