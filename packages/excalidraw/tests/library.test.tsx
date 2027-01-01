@@ -14,6 +14,7 @@ import type {
 import { parseLibraryJSON } from "../data/blob";
 import { serializeLibraryAsJSON } from "../data/json";
 import { distributeLibraryItemsOnSquareGrid } from "../data/library";
+import { t } from "../i18n";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -224,6 +225,39 @@ describe("library", () => {
 });
 
 describe("library menu", () => {
+  it("keeps local file actions available without a remote library", async () => {
+    vi.stubEnv("VITE_APP_LIBRARY_URL", "");
+    vi.stubEnv("VITE_APP_LIBRARY_BACKEND", "");
+    try {
+      const { container, getByText, queryByText, getByTestId } = await render(
+        <Excalidraw />,
+      );
+      fireEvent.click(container.querySelector(".sidebar-trigger")!);
+      const library =
+        container.querySelector<HTMLElement>(".layer-ui__library")!;
+      expect(getByText(t("library.hint_emptyPrivateLibrary"))).toBeVisible();
+      expect(library.querySelector(".library-menu-browse-button")).toBeNull();
+
+      const toggleMenu = () =>
+        fireEvent.click(queryByTestId(library, "dropdown-menu-button")!);
+      toggleMenu();
+      fireEvent.click(getByTestId("lib-dropdown--load"));
+      const item = await waitFor(() => {
+        const dragger = library.querySelector(".library-unit__dragger");
+        expect(dragger).not.toBeNull();
+        return dragger!;
+      });
+      fireEvent.click(item, { shiftKey: true });
+      expect(library.querySelector(".library-unit--selected")).not.toBeNull();
+      toggleMenu();
+      expect(getByTestId("lib-dropdown--export")).toBeVisible();
+      expect(queryByText(t("buttons.publishLibrary"))).toBeNull();
+      toggleMenu();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("should load library from file picker", async () => {
     const { container } = await render(<Excalidraw />);
 
