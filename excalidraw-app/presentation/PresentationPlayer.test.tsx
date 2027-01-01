@@ -135,6 +135,11 @@ describe("PresentationPlayer", () => {
       expect(presenter.getByText("Opening slide")).toBeInTheDocument();
       expect(presenter.getByText("Closing slide")).toBeInTheDocument();
       expect(presenter.getByText("Private opening notes")).toBeInTheDocument();
+      const notes = presenter.getByRole("region", { name: "Speaker notes" });
+      for (const key of [" ", "PageDown", "End"]) {
+        expect(fireEvent.keyDown(notes, { key })).toBe(true);
+        expect(screen.getByText("Opening slide")).toBeInTheDocument();
+      }
       expect(presenter.getByText("00:00")).toBeInTheDocument();
       expect(
         screen.queryByText("Private opening notes"),

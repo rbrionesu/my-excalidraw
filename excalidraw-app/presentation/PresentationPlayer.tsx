@@ -149,7 +149,12 @@ const PresenterView = ({
           </div>
         </section>
       </div>
-      <section className="presentation-presenter__notes" key={slide.frame.id}>
+      <section
+        className="presentation-presenter__notes"
+        key={slide.frame.id}
+        tabIndex={0}
+        aria-label={t("presentation.slideNotes")}
+      >
         <h2>{t("presentation.slideNotes")}</h2>
         {slide.notes.trim() ? (
           <p>{slide.notes}</p>
@@ -299,6 +304,15 @@ export const PresentationPlayer = ({
         event.stopImmediatePropagation();
       }
       if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) {
+        return;
+      }
+      if (
+        !isAudience &&
+        (event.target as Element | null)?.closest?.(
+          ".presentation-presenter__notes",
+        ) &&
+        [" ", "PageUp", "PageDown", "Home", "End"].includes(event.key)
+      ) {
         return;
       }
 

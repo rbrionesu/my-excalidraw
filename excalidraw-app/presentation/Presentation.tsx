@@ -27,9 +27,8 @@ const Presentation = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   }, [session]);
 
   const present = (startId: string, presenter: boolean) => {
-    const slides = getSlides(api.getSceneElements()).filter(
-      (slide) => !slide.hidden,
-    );
+    const allSlides = getSlides(api.getSceneElements());
+    const slides = allSlides.filter((slide) => !slide.hidden);
     if (!slides.length) {
       return;
     }
@@ -39,6 +38,9 @@ const Presentation = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     if (presenter && !presenterWindow) {
       api.setToast({ message: t("presentation.popupBlocked") });
       return;
+    }
+    if (allSlides.some((slide) => slide.notes)) {
+      api.toggleSidebar({ name: "presentation", force: false });
     }
     setSession({ startId, slides, presenterWindow });
   };

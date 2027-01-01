@@ -99,6 +99,25 @@ it("saves a separate editable copy without notes and reopens the original with n
   );
 });
 
+it("keeps notes out of the audience window after playback and preserves them when reopening the panel", async () => {
+  await openSlides();
+  click("Add slide");
+  const notes = screen.getByRole("textbox", { name: "Speaker notes" });
+  fireEvent.change(notes, { target: { value: "Private" } });
+  vi.spyOn(window, "open").mockReturnValue(null);
+  click("Presenter view");
+  expect(notes).toBeVisible();
+  click("Present");
+  const player = screen.getByRole("dialog", { name: "Slideshow" });
+  fireEvent.keyDown(player, { key: "Escape" });
+  expect(screen.queryByRole("textbox", { name: "Speaker notes" })).toBeNull();
+  await openSlidesMenu();
+  fireEvent.click(await screen.findByText("Manage slides"));
+  expect(
+    await screen.findByRole("textbox", { name: "Speaker notes" }),
+  ).toHaveValue("Private");
+});
+
 it("handles a blocked popup and plays visible slides without changing the editor", async () => {
   await openSlides();
   click("Add slide");
