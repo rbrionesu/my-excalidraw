@@ -7,7 +7,8 @@ WORKDIR /opt/node_app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 
-COPY . .
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents excalidraw-app/package.json packages/*/package.json ./
 
 # do not ignore optional dependencies:
 # Error: Cannot find module @rollup/rollup-linux-x64-gnu
@@ -19,12 +20,14 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --store-dir /pnpm/store --package-import-method copy \
     --config.fetch-timeout=600000
 
-ARG NODE_ENV=production
+COPY . .
 
-RUN npm_config_target_arch=${TARGETARCH} pnpm build:app:docker
+RUN pnpm build:app:docker --sourcemap false && \
+    find excalidraw-app/build -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' \) -size +1k -exec gzip -k -9 {} +
 
 FROM nginx:stable-alpine-slim@sha256:2c605dbeab79a6b2a63340474fe58119d0ef95bdc4b1f41df0aa689659b3d13b
 
 COPY --from=build /opt/node_app/excalidraw-app/build /usr/share/nginx/html
+RUN printf 'gzip_static on;\ngzip_vary on;\n' > /etc/nginx/conf.d/compression.conf
 
-HEALTHCHECK CMD wget -q -O /dev/null http://localhost || exit 1
+HEALTHCHECK --start-period=5s CMD wget -q -O /dev/null http://localhost || exit 1
