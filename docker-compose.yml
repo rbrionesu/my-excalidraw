@@ -4,9 +4,9 @@ services:
       context: .
       args:
         - NODE_ENV=development
-    container_name: excalidraw
+    container_name: my-excalidraw
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     restart: on-failure
     stdin_open: true
     healthcheck:
