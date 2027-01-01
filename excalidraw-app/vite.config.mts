@@ -6,9 +6,7 @@ import { ViteEjsPlugin } from "vite-plugin-ejs";
 import { VitePWA } from "vite-plugin-pwa";
 import checker from "vite-plugin-checker";
 import { createHtmlPlugin } from "vite-plugin-html";
-import Sitemap from "vite-plugin-sitemap";
 
-import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
 
 import type { Plugin, Rollup } from "vite";
@@ -155,8 +153,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: Number(envVars.VITE_APP_PORT || 3000),
-      // open the browser
-      open: true,
+      host: "localhost",
+      strictPort: true,
     },
     // We need to specify the envDir since now there are no
     //more located in parallel with the vite.config.ts file but in parent dir
@@ -214,14 +212,6 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     plugins: [
-      Sitemap({
-        hostname: "https://excalidraw.com",
-        outDir: "build",
-        exclude: ["/404"],
-        changefreq: "monthly",
-        // its static in public folder
-        generateRobotsTxt: false,
-      }),
       lazyChunksPlugin(
         /[\\/]node_modules[\\/]@excalidraw[\\/]mermaid-to-excalidraw[\\/]/,
         mermaidChunkFileNames,
@@ -249,16 +239,7 @@ export default defineConfig(({ mode }) => {
         },
 
         workbox: {
-          // Serve the cached app shell only for the paths the app lives on
-          // (matched against pathname + search). Anything else goes to the
-          // network, so that unknown paths get the server's 404.
-          // To add a path, add it to APP_ROUTES.
-          navigateFallbackAllowlist: [
-            /^\/(\?|$)/,
-            ...Object.values(APP_ROUTES).map(
-              (route) => new RegExp(`^${route}(\\?|$)`),
-            ),
-          ],
+          navigateFallbackAllowlist: [/^\/(\?|$)/],
           // don't precache fonts, locales and separate chunks
           globIgnores: [
             "404.html",
@@ -271,9 +252,6 @@ export default defineConfig(({ mode }) => {
             // via a static import from the main bundle, defeating lazy
             // loading. So we exclude it by name instead.
             "**/CodeMirrorEditor-*.js",
-            // lazy-loaded Firebase SDK, only needed for collab/sharing, which
-            // require network anyway
-            "**/firebaseSDK-*.js",
           ],
           // mermaid chunks are excluded here rather than via `globIgnores`
           // as their file names are arbitrary
@@ -307,32 +285,6 @@ export default defineConfig(({ mode }) => {
                 cacheName: "fonts",
                 expiration: {
                   maxEntries: 50,
-                },
-              },
-            },
-            {
-              // A Google font's stylesheet, which lists the font's files:
-              // what resolving a `google:` font asks for first (the files
-              // themselves fall under the `.woff2` rule above). Without it
-              // such a font resolves offline only for as long as the
-              // browser's HTTP cache happens to hold the stylesheet, a day
-              // by Google's headers. Served from the cache and refreshed in
-              // the background - the files stay at the urls an older
-              // stylesheet lists.
-              urlPattern: new RegExp(
-                "^https://fonts\\.googleapis\\.com/css2\\?",
-              ),
-              handler: "StaleWhileRevalidate",
-              options: {
-                cacheName: "google-fonts-stylesheets",
-                expiration: {
-                  maxEntries: 100,
-                  maxAgeSeconds: 60 * 60 * 24 * 90, // <== 90 days
-                },
-                cacheableResponse: {
-                  // a CORS response - never an opaque one, which could be
-                  // an error page
-                  statuses: [200],
                 },
               },
             },
@@ -373,10 +325,10 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 2.3 * 1024 ** 2, // 2.3MB
         },
         manifest: {
-          short_name: "Excalidraw",
-          name: "Excalidraw",
+          short_name: "my-excalidraw",
+          name: "my-excalidraw",
           description:
-            "Excalidraw is a whiteboard tool that lets you easily sketch diagrams that have a hand-drawn feel to them.",
+            "An independent open-source fork of Excalidraw for local use.",
           icons: [
             {
               src: "android-chrome-192x192.png",
@@ -400,7 +352,7 @@ export default defineConfig(({ mode }) => {
             },
           ],
           start_url: "/",
-          id: "excalidraw",
+          id: "my-excalidraw",
           display: "standalone",
           theme_color: "#121212",
           background_color: "#ffffff",
@@ -410,38 +362,6 @@ export default defineConfig(({ mode }) => {
               accept: {
                 "application/vnd.excalidraw+json": [".excalidraw"],
               },
-            },
-          ],
-          screenshots: [
-            {
-              src: "/screenshots/virtual-whiteboard.png",
-              type: "image/png",
-              sizes: "462x945",
-            },
-            {
-              src: "/screenshots/wireframe.png",
-              type: "image/png",
-              sizes: "462x945",
-            },
-            {
-              src: "/screenshots/illustration.png",
-              type: "image/png",
-              sizes: "462x945",
-            },
-            {
-              src: "/screenshots/shapes.png",
-              type: "image/png",
-              sizes: "462x945",
-            },
-            {
-              src: "/screenshots/collaboration.png",
-              type: "image/png",
-              sizes: "462x945",
-            },
-            {
-              src: "/screenshots/export.png",
-              type: "image/png",
-              sizes: "462x945",
             },
           ],
         },
