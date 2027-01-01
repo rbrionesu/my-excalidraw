@@ -107,14 +107,6 @@ const getInitialFiles = (chunks: Rollup.OutputChunk[]) => {
   return initial;
 };
 
-/**
- * Writes `bundle-stats.json` next to the build: every emitted file (source
- * maps aside) with its minified, gzip and Brotli (maximum compression) sizes,
- * whether the page loads it initially and, for chunks, the bytes per source
- * package. Master CI (`.github/workflows/stats.yml`) posts it to the
- * Excalidraw+ admin (`scripts/stats/post.mjs`); applied by
- * `scripts/stats/vite.config.mts`, not by the app's own builds.
- */
 export const bundleStatsPlugin = (): Plugin => {
   return {
     name: "excalidraw-bundle-stats",

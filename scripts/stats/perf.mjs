@@ -1,27 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Measures excalidraw.com in a real browser (Playwright, Chromium) for the
- * Excalidraw+ admin's Performance page — page loads, and panning and zooming
- * a large scene: every scenario `--iterations` times, each in a fresh browser
- * context (cold HTTP cache) on a throttled fast-desktop connection — the
- * conditions of Excalidraw+'s own runs, so the apps' numbers compare.
- *
- * `--compare` (`pnpm stats:compare`) measures two builds on this machine,
- * alternating them, and prints a table of their differences: this checkout's
- * production build — built and served locally — or `--url`, against `--base`,
- * a url (staging by default) or a commit, checked out and built the same way.
- * The machine's speed shows in every timing, so only builds measured side by
- * side compare. Master CI compares every commit with the one before it, and
- * `post.mjs` stores both builds' loads.
- *
- *   node scripts/stats/perf.mjs --url http://localhost:3000 --iterations 3
- *   node scripts/stats/perf.mjs --scenario oss-pan-zoom --iterations 1
- *   pnpm stats:compare [--iterations 10] [--out diff.csv]
- *   pnpm stats:compare --base master --out perf.json
- *   pnpm stats:compare --url http://localhost:3000 --base https://excalidraw.com
- */
-
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -69,7 +47,6 @@ const REPO_ROOT = path.resolve(
   "../..",
 );
 
-/** Same as Excalidraw+'s runs (`PERF_ENVIRONMENT` there), close to Lighthouse's desktop preset. */
 const PERF_ENVIRONMENT = {
   viewport: { width: 1440, height: 900 },
   network: { latencyMs: 40, downloadKbps: 10_240, uploadKbps: 10_240 },
@@ -446,12 +423,6 @@ function getFrameMetrics({ work, intervals }) {
 
 const LARGE_SCENE = createLargeScene();
 
-/**
- * The scenarios, by their ids in the admin's catalogue (`PERF_SCENARIOS` in
- * Excalidraw+); `readyAt` returns `performance.now()` once the page is ready.
- * One with `interact` measures that once the page is ready and settled,
- * instead of the load.
- */
 const SCENARIOS = [
   {
     id: "oss-editor",
@@ -657,7 +628,6 @@ async function serveLocalBuild({ dir, sha, label }) {
       env: {
         ...process.env,
         VITE_APP_GIT_SHA: sha,
-        VITE_APP_ENABLE_TRACKING: "true",
         VITE_APP_ENABLE_ESLINT: "false",
       },
     },
@@ -693,7 +663,6 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => process.exit(1));
 }
 
-/** The metrics the runner records, in the admin's order (`PERF_METRICS` in Excalidraw+), and their units. */
 const METRIC_UNITS = {
   ready: "ms",
   ttfb: "ms",
@@ -1089,7 +1058,6 @@ if (targets.some(({ samples }) => !samples.some(({ error }) => !error))) {
 }
 
 const [base, next] = args.compare ? targets : [null, targets[0]];
-// with --compare, the base build's loads too (`post.mjs` stores them with the run)
 const run = {
   appUrl: next.url,
   buildSha: next.buildSha,
