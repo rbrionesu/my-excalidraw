@@ -38,19 +38,6 @@ const renderDiagramToCodeError: RenderDiagramToCodeError = ({ code }) => {
         <br />
         please try again tomorrow!
       </div>
-      <div>
-        You can also try{" "}
-        <a
-          href={`${
-            import.meta.env.VITE_APP_PLUS_LP
-          }/plus?utm_source=excalidraw&utm_medium=app&utm_content=d2c`}
-          target="_blank"
-          rel="noopener"
-        >
-          Excalidraw+
-        </a>{" "}
-        to get more requests.
-      </div>
     </>
   );
 };
