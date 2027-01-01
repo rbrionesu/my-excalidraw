@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { vi } from "vitest";
 
 import { pointFrom } from "@excalidraw/math";
 import {
@@ -26,6 +27,7 @@ import {
   duplicateSlide,
   getSlides,
   moveSlide,
+  renameSlide,
   updateSlide,
 } from "./slides";
 
@@ -294,5 +296,63 @@ describe("slides", () => {
     ).toMatchObject({
       startBinding: { elementId: shape.id },
     });
+  });
+
+  it("renames and clears slide names while ignoring unchanged, ordinary, locked, and view-only frames", async () => {
+    const api = await renderEditor();
+    const slide = taggedFrame(0);
+    const locked = newElementWith(taggedFrame(1), {
+      name: "Locked",
+      locked: true,
+    });
+    const ordinary = newFrameElement({
+      x: 0,
+      y: 1000,
+      width: 200,
+      height: 100,
+      name: "Ordinary",
+    });
+    API.updateScene({
+      elements: [slide, locked, ordinary],
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    const updateScene = vi.spyOn(api, "updateScene");
+
+    act(() => {
+      renameSlide(api, slide.id, "Overview");
+    });
+    expect(getSlides(api.getSceneElements())[0].frame.name).toBe("Overview");
+    expect(updateScene).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      renameSlide(api, slide.id, "Overview");
+      renameSlide(api, ordinary.id, "Renamed ordinary");
+      renameSlide(api, locked.id, "Renamed locked");
+    });
+    expect(updateScene).toHaveBeenCalledTimes(1);
+    expect(
+      api.getSceneElements().find(({ id }) => id === ordinary.id),
+    ).toMatchObject({ name: "Ordinary" });
+    expect(getSlides(api.getSceneElements())[1].frame.name).toBe("Locked");
+
+    act(() => {
+      renameSlide(api, slide.id, null);
+    });
+    expect(getSlides(api.getSceneElements())[0].frame.name).toBeNull();
+    expect(updateScene).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      api.updateScene({
+        appState: { viewModeEnabled: true },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    });
+    updateScene.mockClear();
+
+    act(() => {
+      renameSlide(api, slide.id, "Blocked");
+    });
+    expect(updateScene).not.toHaveBeenCalled();
+    expect(getSlides(api.getSceneElements())[0].frame.name).toBeNull();
   });
 });

@@ -303,6 +303,27 @@ export const updateSlide = (
   );
 };
 
+export const renameSlide = (
+  api: ExcalidrawImperativeAPI,
+  id: string,
+  name: string | null,
+): void => {
+  if (api.isDestroyed || api.getAppState().viewModeEnabled) {
+    return;
+  }
+  const frame = api.getSceneElementsMapIncludingDeleted().get(id);
+  if (!frame || !isSlideFrame(frame) || frame.locked || frame.name === name) {
+    return;
+  }
+  const renamed = newElementWith(frame, { name });
+  updateElements(
+    api,
+    api
+      .getSceneElementsIncludingDeleted()
+      .map((element) => (element.id === id ? renamed : element)),
+  );
+};
+
 export const moveSlide = (
   api: ExcalidrawImperativeAPI,
   id: string,

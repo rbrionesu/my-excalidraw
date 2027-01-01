@@ -11,6 +11,7 @@
     "convertFrame": "Convert selected frame",
     "emptySlides": "To use an existing frame, select it on the canvas, then open Manage slides and choose Convert selected frame.",
     "untitledSlide": "Untitled slide",
+    "renameSlide": "Rename slide",
     "slideNotes": "Speaker notes",
     "notesPlaceholder": "Add notes for this slide",
     "duplicateSlide": "Duplicate slide",

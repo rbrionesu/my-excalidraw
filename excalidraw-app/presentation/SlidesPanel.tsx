@@ -2,12 +2,14 @@ import { flushSync } from "react-dom";
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 
+import { KEYS } from "@excalidraw/common";
 import { Sidebar, useI18n } from "@excalidraw/excalidraw";
 import { useApp } from "@excalidraw/excalidraw/components/App.context";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
@@ -39,6 +41,7 @@ import {
   focusSlide,
   getSlides,
   moveSlide,
+  renameSlide,
   SLIDE_SIZE,
   updateSlide,
 } from "./slides";
@@ -61,13 +64,15 @@ export const SlidesPanel = (props: SlidesPanelProps) => (
 );
 
 const readScene = (api: ExcalidrawImperativeAPI) => {
-  const { selectedElementIds, theme, viewBackgroundColor } = api.getAppState();
+  const { selectedElementIds, theme, viewBackgroundColor, viewModeEnabled } =
+    api.getAppState();
   return {
     elements: api.getSceneElements(),
     files: api.getFiles(),
     selectedIds: selectedElementIds,
     theme,
     viewBackgroundColor,
+    viewModeEnabled,
   };
 };
 
@@ -82,7 +87,8 @@ const usePanelScene = (api: ExcalidrawImperativeAPI) => {
         previous.files === next.files &&
         previous.selectedIds === next.selectedIds &&
         previous.theme === next.theme &&
-        previous.viewBackgroundColor === next.viewBackgroundColor
+        previous.viewBackgroundColor === next.viewBackgroundColor &&
+        previous.viewModeEnabled === next.viewModeEnabled
           ? previous
           : next,
       );
@@ -139,6 +145,98 @@ const PanelButton = ({
     {detail && <small dir="ltr">{detail}</small>}
   </button>
 );
+
+const SlideTitle = ({
+  name,
+  untitledLabel,
+  renameLabel,
+  renameDescriptionId,
+  onRename,
+}: {
+  name: string | null;
+  untitledLabel: string;
+  renameLabel: string;
+  renameDescriptionId: string;
+  onRename: (name: string | null) => void;
+}) => {
+  const [initialName, setInitialName] = useState<string | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef(false);
+  const settled = useRef(false);
+
+  useLayoutEffect(() => {
+    if (initialName !== null) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      button.current?.focus({ preventScroll: true });
+    }
+  }, [initialName]);
+
+  const commit = (value: string) => {
+    if (settled.current) {
+      return;
+    }
+    settled.current = true;
+    const nextName = value.trim();
+    if (initialName !== null && nextName !== initialName.trim()) {
+      onRename(nextName || null);
+    }
+    setInitialName(null);
+  };
+
+  return initialName === null ? (
+    <button
+      ref={button}
+      type="button"
+      className="slides-panel__row-name"
+      dir="auto"
+      title={renameLabel}
+      aria-describedby={renameDescriptionId}
+      onClick={() => {
+        settled.current = false;
+        setInitialName(name ?? "");
+      }}
+      onKeyDown={(event) => {
+        if (event.key === KEYS.ENTER || event.key === KEYS.SPACE) {
+          event.stopPropagation();
+        }
+      }}
+    >
+      {name || untitledLabel}
+    </button>
+  ) : (
+    <input
+      ref={input}
+      className="slides-panel__row-name"
+      aria-label={renameLabel}
+      defaultValue={initialName}
+      placeholder={untitledLabel}
+      dir="auto"
+      enterKeyHint="done"
+      onBlur={(event) => commit(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key !== KEYS.ENTER && event.key !== KEYS.ESCAPE) {
+          return;
+        }
+        event.stopPropagation();
+        if (event.nativeEvent.isComposing) {
+          return;
+        }
+        event.preventDefault();
+        restoreFocus.current = true;
+        if (event.key === KEYS.ENTER) {
+          commit(event.currentTarget.value);
+        } else {
+          settled.current = true;
+          setInitialName(null);
+        }
+      }}
+    />
+  );
+};
 
 const SlideNotes = ({
   api,
@@ -222,8 +320,11 @@ const SlideNotes = ({
 
 const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
   const { t } = useI18n();
+  const renameDescriptionId = useId();
+  const renameLabel = t("presentation.renameSlide");
+  const untitledLabel = t("presentation.untitledSlide");
   const scene = usePanelScene(api);
-  const { selectedIds } = scene;
+  const { selectedIds, viewModeEnabled } = scene;
   const slides = useMemo(() => getSlides(scene.elements), [scene]);
   const slideElements = api.getSceneElementsMapIncludingDeleted();
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -331,9 +432,14 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
           )}
         </div>
         {slides.length > 0 && (
-          <h3 className="slides-panel__order">
-            {t("presentation.slideOrder")}
-          </h3>
+          <>
+            <h3 className="slides-panel__order">
+              {t("presentation.slideOrder")}
+            </h3>
+            <span id={renameDescriptionId} hidden>
+              {renameLabel}
+            </span>
+          </>
         )}
         {slides.length ? (
           <ol
@@ -343,6 +449,10 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
             {slides.map((slide, index) => {
               const { frame, hidden } = slide;
               const isActive = active?.frame.id === frame.id;
+              const slideName = frame.name || untitledLabel;
+              const selectionLabel = `${index + 1} ${slideName}${
+                hidden ? ` ${t("presentation.hidden")}` : ""
+              }`;
               return (
                 <li
                   key={frame.id}
@@ -375,6 +485,7 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
                   <button
                     type="button"
                     className="slides-panel__row-select"
+                    aria-label={selectionLabel}
                     aria-current={isActive || undefined}
                     onClick={() => selectSlide(frame.id)}
                   >
@@ -389,19 +500,25 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
                         quality="thumbnail"
                       />
                     </span>
-                    <span className="slides-panel__row-name">
-                      {frame.name || t("presentation.untitledSlide")}
-                    </span>
-                    {hidden && (
-                      <span
-                        className="slides-panel__hidden"
-                        role="img"
-                        aria-label={t("presentation.hidden")}
-                      >
-                        {eyeClosedIcon}
-                      </span>
-                    )}
                   </button>
+                  {frame.locked || viewModeEnabled ? (
+                    <span className="slides-panel__row-name" dir="auto">
+                      {slideName}
+                    </span>
+                  ) : (
+                    <SlideTitle
+                      name={frame.name}
+                      untitledLabel={untitledLabel}
+                      renameLabel={renameLabel}
+                      renameDescriptionId={renameDescriptionId}
+                      onRename={(name) => renameSlide(api, frame.id, name)}
+                    />
+                  )}
+                  {hidden && (
+                    <span className="slides-panel__hidden" aria-hidden="true">
+                      {eyeClosedIcon}
+                    </span>
+                  )}
                   <span
                     className="slides-panel__drag"
                     title={t("presentation.reorderSlide")}

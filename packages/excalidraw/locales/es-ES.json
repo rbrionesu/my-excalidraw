@@ -11,6 +11,7 @@
     "convertFrame": "Convertir el marco seleccionado",
     "emptySlides": "Para usar un marco existente, selecciónalo en el lienzo. Luego abre Organizar diapositivas y elige Convertir el marco seleccionado.",
     "untitledSlide": "Diapositiva sin título",
+    "renameSlide": "Renombrar diapositiva",
     "slideNotes": "Notas del presentador",
     "notesPlaceholder": "Escribe las notas de esta diapositiva",
     "duplicateSlide": "Duplicar diapositiva",

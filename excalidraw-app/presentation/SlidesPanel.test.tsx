@@ -3,7 +3,9 @@ import { vi } from "vitest";
 
 import { newFrameElement } from "@excalidraw/element";
 import { Excalidraw } from "@excalidraw/excalidraw";
+import { actionRenameFrame } from "@excalidraw/excalidraw/actions/actionFrame";
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
+import { Keyboard } from "@excalidraw/excalidraw/tests/helpers/ui";
 import {
   act,
   fireEvent,
@@ -23,7 +25,7 @@ const mountPanel = async () => {
   const Fixture = () => {
     const [api, setAPI] = useState<ExcalidrawImperativeAPI | null>(null);
     return (
-      <Excalidraw onExcalidrawAPI={setAPI}>
+      <Excalidraw onExcalidrawAPI={setAPI} handleKeyboardGlobally>
         {api && <SlidesPanel api={api} onPresent={onPresent} />}
       </Excalidraw>
     );
@@ -45,14 +47,18 @@ const addSlide = () => {
 };
 
 describe("SlidesPanel", () => {
-  it("shows the canvas title and only edits notes in the inspector", async () => {
+  it("shows canvas title edits and keeps the inspector focused on notes", async () => {
     const { api } = await mountPanel();
     addSlide();
     const notes = screen.getByRole("textbox", { name: "Speaker notes" });
     expect(screen.getAllByRole("textbox")).toEqual([notes]);
     fireEvent.change(notes, { target: { value: "Opening remarks" } });
     const { frame } = getSlides(api.getSceneElements())[0];
-    API.updateElement(frame, { name: "Overview" });
+    API.executeAction(actionRenameFrame);
+    const canvasTitle = screen.getByRole("textbox", { name: "" });
+    expect(api.getAppState().editingFrame).toBe(frame.id);
+    fireEvent.change(canvasTitle, { target: { value: "Overview" } });
+    fireEvent.blur(canvasTitle);
     expect(
       await screen.findByText("Overview", {
         selector: ".slides-panel__row-name",
@@ -69,6 +75,103 @@ describe("SlidesPanel", () => {
       frame: { name: "Overview" },
       notes: "",
     });
+  });
+
+  it("renames an inactive slide inline with one undo step and keeps selection separate", async () => {
+    const { api } = await mountPanel();
+    addSlide();
+    const notes = screen.getByRole("textbox", { name: "Speaker notes" });
+    fireEvent.change(notes, { target: { value: "Opening remarks" } });
+    fireEvent.blur(notes);
+    addSlide();
+    const [first, second] = getSlides(api.getSceneElements());
+    const row = within(screen.getAllByRole("listitem")[0]);
+    const title = row.getByRole("button", {
+      name: "Untitled slide",
+    });
+    const undoCount = API.getUndoStack().length;
+
+    expect(title).toHaveAccessibleDescription("Rename slide");
+    fireEvent.click(title);
+    const input = row.getByRole("textbox", { name: "Rename slide" });
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
+    fireEvent.change(input, { target: { value: "  Overview  " } });
+    expect(getSlides(api.getSceneElements())[0].frame.name).toBeNull();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(getSlides(api.getSceneElements())[0]).toMatchObject({
+      frame: { id: first.frame.id, name: "Overview" },
+      notes: "Opening remarks",
+    });
+    expect(row.getByRole("button", { name: "Overview" })).toHaveFocus();
+    expect(api.getAppState().selectedElementIds[second.frame.id]).toBe(true);
+    expect(API.getUndoStack()).toHaveLength(undoCount + 1);
+
+    Keyboard.undo();
+    expect(row.getByRole("button", { name: "Untitled slide" })).toBeVisible();
+    Keyboard.redo();
+    expect(row.getByRole("button", { name: "Overview" })).toBeVisible();
+
+    fireEvent.click(row.getByRole("button", { name: "1 Overview" }));
+    expect(api.getAppState().selectedElementIds[first.frame.id]).toBe(true);
+  });
+
+  it("cancels on Escape and clears a name on blur", async () => {
+    const { api } = await mountPanel();
+    addSlide();
+    API.updateElement(getSlides(api.getSceneElements())[0].frame, {
+      name: "Overview",
+    });
+    const undoCount = API.getUndoStack().length;
+    const title = () => screen.getByRole("button", { name: "Overview" });
+
+    fireEvent.keyDown(title(), { key: "Enter" });
+    expect(api.getAppState().editingFrame).toBeNull();
+    fireEvent.click(title());
+    const input = screen.getByRole("textbox", {
+      name: "Rename slide",
+    }) as HTMLInputElement;
+    expect(input).toHaveValue("Overview");
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe("Overview".length);
+    fireEvent.change(input, { target: { value: "Discard this" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(title()).toHaveFocus();
+    expect(api.getAppState().selectedElementIds).toEqual({
+      [getSlides(api.getSceneElements())[0].frame.id]: true,
+    });
+    expect(API.getUndoStack()).toHaveLength(undoCount);
+
+    fireEvent.click(title());
+    const reopened = screen.getByRole("textbox", { name: "Rename slide" });
+    fireEvent.change(reopened, { target: { value: "  " } });
+    const notes = screen.getByRole("textbox", { name: "Speaker notes" });
+    act(() => notes.focus());
+    expect(notes).toHaveFocus();
+    expect(getSlides(api.getSceneElements())[0].frame.name).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Untitled slide" }),
+    ).toBeVisible();
+  });
+
+  it("shows the titles of locked and view-only slides as text", async () => {
+    const { api } = await mountPanel();
+    addSlide();
+    const { frame } = getSlides(api.getSceneElements())[0];
+    API.updateElement(frame, { name: "Locked", locked: true });
+    expect(
+      screen.getByText("Locked", { selector: ".slides-panel__row-name" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Locked" })).toBeNull();
+
+    addSlide();
+    act(() => api.updateScene({ appState: { viewModeEnabled: true } }));
+    expect(
+      screen.getByText("Untitled slide", {
+        selector: ".slides-panel__row-name",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Untitled slide" })).toBeNull();
   });
 
   it("commits notes before presenting without a blur and saves edits on close", async () => {

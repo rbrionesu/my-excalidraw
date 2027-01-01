@@ -102,6 +102,7 @@
 
   .slides-panel__button,
   .slides-panel__row-select,
+  button.slides-panel__row-name,
   .slides-panel__notes textarea {
     &:focus-visible {
       outline: 2px solid var(--color-primary);
@@ -198,11 +199,10 @@
 
   .slides-panel__row-select {
     display: grid;
-    grid-template-columns: 1.0625rem 5.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 1.0625rem 5.5rem;
     gap: 0.375rem;
     align-items: center;
-    flex: 1;
-    min-width: 0;
+    flex: 0 0 auto;
     padding: 0.375rem;
     border: 0;
     border-radius: inherit;
@@ -230,11 +230,38 @@
   }
 
   .slides-panel__row-name {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    margin-inline-end: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.25rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: inherit;
+    font: inherit;
     font-size: 0.8125rem;
     font-weight: 550;
+    text-align: start;
+  }
+
+  button.slides-panel__row-name {
+    min-height: 2rem;
+    background: transparent;
+    cursor: text;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  input.slides-panel__row-name {
+    height: 2rem;
+    background: var(--color-surface-lowest);
+    color: var(--color-on-surface);
+    border-color: var(--color-primary);
   }
 
   .slides-panel__hidden,
@@ -311,14 +338,15 @@
     }
 
     .slides-panel__row-select {
-      grid-template-columns: 1.0625rem 4.25rem minmax(0, 1fr) auto;
+      grid-template-columns: 1.0625rem 4.25rem;
     }
 
     .slides-panel__drag {
       display: none;
     }
 
-    .slides-panel__notes textarea {
+    .slides-panel__notes textarea,
+    input.slides-panel__row-name {
       font-size: 1rem;
     }
   }
