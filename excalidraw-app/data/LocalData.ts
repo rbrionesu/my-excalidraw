@@ -1,15 +1,3 @@
-/**
- * This file deals with saving data state (appState, elements, images, ...)
- * locally to the browser.
- *
- * Notes:
- *
- * - DataState refers to full state of the app: appState, elements, images,
- *   though some state is saved separately (collab username, library) for one
- *   reason or another. We also save different data to different storage
- *   (localStorage, indexedDB).
- */
-
 import { clearAppStateForLocalStorage } from "@excalidraw/excalidraw/appState";
 import {
   CANVAS_SEARCH_TAB,
@@ -43,7 +31,6 @@ import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 
 import { FileManager } from "./FileManager";
 import { FileStatusStore } from "./fileStatusStore";
-import { Locker } from "./Locker";
 import { updateBrowserStateVersion } from "./tabSync";
 
 const filesStore = createStore("files-db", "files-store");
@@ -119,8 +106,6 @@ const isQuotaExceededError = (error: any) => {
   );
 };
 
-type SavingLockTypes = "collaboration";
-
 export class LocalData {
   private static _save = debounce(
     async (
@@ -157,18 +142,8 @@ export class LocalData {
     this._save.flush();
   };
 
-  private static locker = new Locker<SavingLockTypes>();
-
-  static pauseSave = (lockType: SavingLockTypes) => {
-    this.locker.lock(lockType);
-  };
-
-  static resumeSave = (lockType: SavingLockTypes) => {
-    this.locker.unlock(lockType);
-  };
-
   static isSavePaused = () => {
-    return document.hidden || this.locker.isLocked();
+    return document.hidden;
   };
 
   // ---------------------------------------------------------------------------
