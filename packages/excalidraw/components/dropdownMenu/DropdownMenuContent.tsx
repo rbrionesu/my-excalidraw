@@ -73,6 +73,10 @@ const MenuContent = ({
       if (event.key === KEYS.ESCAPE) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        const triggerId = menuNode.getAttribute("aria-labelledby");
+        if (triggerId) {
+          menuNode.ownerDocument.getElementById(triggerId)?.focus();
+        }
         callbacksRef.onClickOutside?.();
       }
     };
@@ -105,6 +109,11 @@ const MenuContent = ({
         side={side}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented) {
+            event.stopPropagation();
+          }
+        }}
         onCloseAutoFocus={(event: Event) => event.preventDefault()}
       >
         {/* the zIndex ensures this menu has higher stacking order,

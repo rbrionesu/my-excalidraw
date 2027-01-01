@@ -49,6 +49,7 @@ const MainMenu = Object.assign(
                 });
               }}
               data-testid="main-menu-trigger"
+              aria-label={t("buttons.menu")}
               className="main-menu-trigger"
             >
               {HamburgerMenuIcon}

@@ -12,6 +12,21 @@ import {
 } from "../../tests/test-utils";
 
 describe("Test <DropdownMenu/>", () => {
+  it.each([KEYS.ENTER, KEYS.SPACE, KEYS.ARROW_DOWN])(
+    "opens from the keyboard with %s and restores focus on Escape",
+    async (key) => {
+      const { container } = await render(<Excalidraw />);
+      const trigger = getByTestId(container, "main-menu-trigger");
+      fireEvent.keyDown(trigger, { key });
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute("aria-expanded", "true"),
+      );
+      Keyboard.keyDown(KEYS.ESCAPE);
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+    },
+  );
+
   it("closes on Escape", async () => {
     const { container } = await render(<Excalidraw />);
 
