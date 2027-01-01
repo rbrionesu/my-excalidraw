@@ -21,14 +21,18 @@ type StorageSizes = { scene: number; total: number };
 
 const STORAGE_SIZE_TIMEOUT = 500;
 
-const getStorageSizes = debounce((cb: (sizes: StorageSizes) => void) => {
-  cb({
-    scene: getElementsStorageSize(),
-    total: getTotalStorageSize(),
-  });
-}, STORAGE_SIZE_TIMEOUT);
+const getStorageSizes = debounce(
+  (cb: (sizes: StorageSizes) => void, boardId?: string) => {
+    cb({
+      scene: getElementsStorageSize(boardId),
+      total: getTotalStorageSize(boardId),
+    });
+  },
+  STORAGE_SIZE_TIMEOUT,
+);
 
 type Props = {
+  boardId?: string;
   setToast: (message: string) => void;
   elements: readonly NonDeletedExcalidrawElement[];
   appState: UIAppState;
@@ -40,10 +44,8 @@ const CustomStats = (props: Props) => {
   });
 
   useEffect(() => {
-    getStorageSizes((sizes) => {
-      setStorageSizes(sizes);
-    });
-  }, [props.elements, props.appState]);
+    getStorageSizes(setStorageSizes, props.boardId);
+  }, [props.elements, props.appState, props.boardId]);
   useEffect(() => () => getStorageSizes.cancel(), []);
 
   const version = getVersion();

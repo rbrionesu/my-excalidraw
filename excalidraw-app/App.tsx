@@ -43,9 +43,11 @@ import { STORAGE_KEYS, SYNC_BROWSER_TABS_TIMEOUT } from "./app_constants";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
+import { BoardMenu } from "./components/BoardMenu";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
 
 import { cacheMermaidChunks } from "./data/cacheMermaidChunks";
+import { boardKey } from "./data/boards";
 import { updateStaleImageStatuses } from "./data/FileManager";
 import { FileStatusStore } from "./data/fileStatusStore";
 import { importFromLocalStorage } from "./data/localStorage";
@@ -57,6 +59,7 @@ import {
 } from "./data/LocalData";
 import { isBrowserStorageStateNewer } from "./data/tabSync";
 import { useHandleAppTheme } from "./useHandleAppTheme";
+import { useBoards } from "./useBoards";
 import { getPreferredLanguage } from "./app-language/language-detector";
 import { useAppLangCode } from "./app-language/language-state";
 import DebugCanvas, {
@@ -66,6 +69,8 @@ import DebugCanvas, {
 } from "./components/DebugCanvas";
 
 import "./index.scss";
+
+import type { BoardMenuProps } from "./components/BoardMenu";
 
 polyfill();
 
@@ -117,14 +122,28 @@ if (window.self !== window.top) {
   }
 }
 
-const ExcalidrawWrapper = () => {
+const ExcalidrawWrapper = ({
+  boardMenu,
+  view,
+}: {
+  boardMenu: BoardMenuProps;
+  view: Window;
+}) => {
+  const { activeId } = boardMenu;
   const excalidrawAPI = useExcalidrawAPI();
 
   const { editorTheme, appTheme, setAppTheme } = useHandleAppTheme();
 
   const [langCode, setLangCode] = useAppLangCode();
 
-  const [initialData] = useState(importFromLocalStorage);
+  const [initialData] = useState(() => importFromLocalStorage(activeId));
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const debugCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useOnExcalidrawStateChange(
@@ -179,6 +198,9 @@ const ExcalidrawWrapper = () => {
         LocalData.fileStorage
           .getFiles(missing)
           .then(({ loadedFiles, erroredFiles }) => {
+            if (!mounted.current) {
+              return;
+            }
             if (loadedFiles.length) {
               excalidrawAPI.addFiles(loadedFiles);
             }
@@ -196,11 +218,12 @@ const ExcalidrawWrapper = () => {
     loadImages(initialData.elements, true);
 
     const syncData = debounce(() => {
-      if (!isTestEnv() && !document.hidden) {
+      if (!view.document.hidden) {
         // don't sync if local state is newer or identical to browser state
-        if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_DATA_STATE)) {
-          const localDataState = importFromLocalStorage();
-          setLangCode(getPreferredLanguage());
+        if (
+          isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_DATA_STATE, activeId)
+        ) {
+          const localDataState = importFromLocalStorage(activeId);
           excalidrawAPI.updateScene({
             ...localDataState,
             // a text edit goes on through the sync: its editor takes the
@@ -212,14 +235,14 @@ const ExcalidrawWrapper = () => {
             },
             captureUpdate: CaptureUpdateAction.NEVER,
           });
-          LibraryIndexedDBAdapter.load().then((data) => {
-            if (data) {
-              excalidrawAPI.updateLibrary({
-                libraryItems: data.libraryItems,
-              });
-            }
-          });
         }
+        LibraryIndexedDBAdapter.load().then((data) => {
+          if (data && mounted.current) {
+            excalidrawAPI.updateLibrary({
+              libraryItems: data.libraryItems,
+            });
+          }
+        });
 
         if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_FILES)) {
           loadImages(excalidrawAPI.getSceneElementsIncludingDeleted());
@@ -231,34 +254,49 @@ const ExcalidrawWrapper = () => {
       LocalData.flushSave();
     };
 
-    const visibilityChange = (event: FocusEvent | Event) => {
-      if (event.type === EVENT.BLUR || document.hidden) {
-        LocalData.flushSave();
-      }
-      if (
-        event.type === EVENT.VISIBILITY_CHANGE ||
-        event.type === EVENT.FOCUS
-      ) {
+    const sceneKey = boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, activeId);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === sceneKey && event.newValue !== null) {
         syncData();
       }
     };
 
-    window.addEventListener(EVENT.UNLOAD, onUnload, false);
-    window.addEventListener(EVENT.BLUR, visibilityChange, false);
-    document.addEventListener(EVENT.VISIBILITY_CHANGE, visibilityChange, false);
-    window.addEventListener(EVENT.FOCUS, visibilityChange, false);
+    const visibilityChange = (event: FocusEvent | Event) => {
+      if (event.type === EVENT.BLUR || view.document.hidden) {
+        LocalData.flushSave();
+      }
+      if (
+        !isTestEnv() &&
+        !view.document.hidden &&
+        (event.type === EVENT.VISIBILITY_CHANGE || event.type === EVENT.FOCUS)
+      ) {
+        setLangCode(getPreferredLanguage());
+        syncData();
+      }
+    };
+
+    view.addEventListener("storage", onStorage);
+    view.addEventListener(EVENT.UNLOAD, onUnload, false);
+    view.addEventListener(EVENT.BLUR, visibilityChange, false);
+    view.document.addEventListener(
+      EVENT.VISIBILITY_CHANGE,
+      visibilityChange,
+      false,
+    );
+    view.addEventListener(EVENT.FOCUS, visibilityChange, false);
     return () => {
       syncData.cancel();
-      window.removeEventListener(EVENT.UNLOAD, onUnload, false);
-      window.removeEventListener(EVENT.BLUR, visibilityChange, false);
-      window.removeEventListener(EVENT.FOCUS, visibilityChange, false);
-      document.removeEventListener(
+      view.removeEventListener("storage", onStorage);
+      view.removeEventListener(EVENT.UNLOAD, onUnload, false);
+      view.removeEventListener(EVENT.BLUR, visibilityChange, false);
+      view.removeEventListener(EVENT.FOCUS, visibilityChange, false);
+      view.document.removeEventListener(
         EVENT.VISIBILITY_CHANGE,
         visibilityChange,
         false,
       );
     };
-  }, [initialData, excalidrawAPI, setLangCode]);
+  }, [activeId, initialData, excalidrawAPI, setLangCode, view]);
 
   useEffect(() => {
     const unloadHandler = (event: BeforeUnloadEvent) => {
@@ -279,11 +317,11 @@ const ExcalidrawWrapper = () => {
         }
       }
     };
-    window.addEventListener(EVENT.BEFORE_UNLOAD, unloadHandler);
+    view.addEventListener(EVENT.BEFORE_UNLOAD, unloadHandler);
     return () => {
-      window.removeEventListener(EVENT.BEFORE_UNLOAD, unloadHandler);
+      view.removeEventListener(EVENT.BEFORE_UNLOAD, unloadHandler);
     };
-  }, [excalidrawAPI]);
+  }, [excalidrawAPI, view]);
 
   const onChange = (
     elements: readonly OrderedExcalidrawElement[],
@@ -291,33 +329,41 @@ const ExcalidrawWrapper = () => {
     files: BinaryFiles,
   ) => {
     if (!LocalData.isSavePaused()) {
-      LocalData.save(elements, appState, files, () => {
-        if (excalidrawAPI) {
-          let didChange = false;
+      LocalData.save(
+        elements,
+        appState,
+        files,
+        () => {
+          if (mounted.current && excalidrawAPI) {
+            let didChange = false;
 
-          const elements = excalidrawAPI
-            .getSceneElementsIncludingDeleted()
-            .map((element) => {
-              if (
-                LocalData.fileStorage.shouldUpdateImageElementStatus(element)
-              ) {
-                const newElement = newElementWith(element, { status: "saved" });
-                if (newElement !== element) {
-                  didChange = true;
+            const elements = excalidrawAPI
+              .getSceneElementsIncludingDeleted()
+              .map((element) => {
+                if (
+                  LocalData.fileStorage.shouldUpdateImageElementStatus(element)
+                ) {
+                  const newElement = newElementWith(element, {
+                    status: "saved",
+                  });
+                  if (newElement !== element) {
+                    didChange = true;
+                  }
+                  return newElement;
                 }
-                return newElement;
-              }
-              return element;
-            });
+                return element;
+              });
 
-          if (didChange) {
-            excalidrawAPI.updateScene({
-              elements,
-              captureUpdate: CaptureUpdateAction.NEVER,
-            });
+            if (didChange) {
+              excalidrawAPI.updateScene({
+                elements,
+                captureUpdate: CaptureUpdateAction.NEVER,
+              });
+            }
           }
-        }
-      });
+        },
+        activeId,
+      );
     }
 
     // Render the debug scene if the debug canvas is available
@@ -337,6 +383,7 @@ const ExcalidrawWrapper = () => {
   ) => {
     return (
       <CustomStats
+        boardId={activeId}
         setToast={(message) => excalidrawAPI!.setToast({ message })}
         appState={appState}
         elements={elements}
@@ -408,86 +455,103 @@ const ExcalidrawWrapper = () => {
   }
 
   return (
-    <div style={{ height: "100%" }} className="excalidraw-app">
-      <Excalidraw
-        aiEnabled={false}
-        onChange={onChange}
-        onExport={onExport}
-        initialData={initialData}
-        UIOptions={{ canvasActions: { toggleTheme: true } }}
-        langCode={langCode}
-        renderCustomStats={renderCustomStats}
-        detectScroll={false}
-        handleKeyboardGlobally={true}
-        autoFocus={true}
-        theme={editorTheme}
-        onThemeChange={setAppTheme}
-        onLinkOpen={(element, event) => {
-          if (element.link && isElementLink(element.link)) {
-            event.preventDefault();
-            excalidrawAPI?.setViewport({
-              target: element.link,
-              fit: "scale-down",
-              animation: true,
-            });
-          }
-        }}
-      >
-        <AppMainMenu
-          theme={appTheme}
-          refresh={() => forceRefresh((prev) => !prev)}
-        />
-        <AppWelcomeScreen />
-        <OverwriteConfirmDialog>
-          <OverwriteConfirmDialog.Actions.ExportToImage />
-          <OverwriteConfirmDialog.Actions.SaveToDisk />
-        </OverwriteConfirmDialog>
-        <AppFooter onChange={() => excalidrawAPI?.refresh()} />
-        {localStorageQuotaExceeded && (
-          <div className="alert alert--danger">
-            {t("alerts.localStorageQuotaExceeded")}
-          </div>
-        )}
-        <CommandPalette
-          customCommandPaletteItems={[
-            {
-              label: t("labels.installPWA"),
-              category: DEFAULT_CATEGORIES.app,
-              predicate: () => !!pwaEvent,
-              perform: () => {
-                if (pwaEvent) {
-                  pwaEvent.prompt();
-                  pwaEvent.userChoice.then(() => {
-                    // event cannot be reused, but we'll hopefully
-                    // grab new one as the event should be fired again
-                    pwaEvent = null;
-                  });
-                }
-              },
+    <Excalidraw
+      name={
+        boardMenu.boards.find(({ id }) => id === activeId)?.name || undefined
+      }
+      aiEnabled={false}
+      onChange={onChange}
+      onExport={onExport}
+      initialData={initialData}
+      UIOptions={{ canvasActions: { toggleTheme: true } }}
+      langCode={langCode}
+      renderCustomStats={renderCustomStats}
+      detectScroll={false}
+      handleKeyboardGlobally={true}
+      autoFocus={true}
+      theme={editorTheme}
+      onThemeChange={setAppTheme}
+      onLinkOpen={(element, event) => {
+        if (element.link && isElementLink(element.link)) {
+          event.preventDefault();
+          excalidrawAPI?.setViewport({
+            target: element.link,
+            fit: "scale-down",
+            animation: true,
+          });
+        }
+      }}
+    >
+      <AppMainMenu
+        theme={appTheme}
+        refresh={() => forceRefresh((prev) => !prev)}
+      />
+      <BoardMenu {...boardMenu} />
+      <AppWelcomeScreen />
+      <OverwriteConfirmDialog>
+        <OverwriteConfirmDialog.Actions.ExportToImage />
+        <OverwriteConfirmDialog.Actions.SaveToDisk />
+      </OverwriteConfirmDialog>
+      <AppFooter onChange={() => excalidrawAPI?.refresh()} />
+      {localStorageQuotaExceeded && (
+        <div className="alert alert--danger">
+          {t("alerts.localStorageQuotaExceeded")}
+        </div>
+      )}
+      <CommandPalette
+        customCommandPaletteItems={[
+          {
+            label: t("labels.installPWA"),
+            category: DEFAULT_CATEGORIES.app,
+            predicate: () => !!pwaEvent,
+            perform: () => {
+              if (pwaEvent) {
+                pwaEvent.prompt();
+                pwaEvent.userChoice.then(() => {
+                  // event cannot be reused, but we'll hopefully
+                  // grab new one as the event should be fired again
+                  pwaEvent = null;
+                });
+              }
             },
-          ]}
+          },
+        ]}
+      />
+      {isVisualDebuggerEnabled() && excalidrawAPI && (
+        <DebugCanvas
+          appState={excalidrawAPI.getAppState()}
+          scale={window.devicePixelRatio}
+          ref={debugCanvasRef}
         />
-        {isVisualDebuggerEnabled() && excalidrawAPI && (
-          <DebugCanvas
-            appState={excalidrawAPI.getAppState()}
-            scale={window.devicePixelRatio}
-            ref={debugCanvasRef}
-          />
-        )}
-      </Excalidraw>
-    </div>
+      )}
+    </Excalidraw>
+  );
+};
+
+const BoardEditor = ({ view }: { view: Window }) => {
+  const boardMenu = useBoards(view);
+  return (
+    <TopErrorBoundary key={boardMenu.activeId} boardId={boardMenu.activeId}>
+      <ExcalidrawAPIProvider>
+        <ExcalidrawWrapper boardMenu={boardMenu} view={view} />
+      </ExcalidrawAPIProvider>
+    </TopErrorBoundary>
   );
 };
 
 const ExcalidrawApp = () => {
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const view = container?.ownerDocument.defaultView;
   return (
-    <TopErrorBoundary>
+    <div
+      ref={setContainer}
+      style={{ height: "100%" }}
+      className="excalidraw-app"
+    >
       <Provider store={appJotaiStore}>
-        <ExcalidrawAPIProvider>
-          <ExcalidrawWrapper />
-        </ExcalidrawAPIProvider>
+        {view && <BoardEditor view={view} />}
       </Provider>
-    </TopErrorBoundary>
+    </div>
   );
 };
 

@@ -16,8 +16,11 @@ import type {
 type FileVersion = Required<BinaryFileData>["version"];
 
 export class FileManager {
-  private savingFiles = new Map<FileId, FileVersion>();
-  private savedFiles = new Map<FileId, FileVersion>();
+  protected savingFiles = new Map<
+    FileId,
+    { version: FileVersion; write: Promise<Map<FileId, BinaryFileData>> }
+  >();
+  protected savedFiles = new Map<FileId, FileVersion>();
 
   private _getFiles;
   private _saveFiles;
@@ -48,7 +51,7 @@ export class FileManager {
     const fileVersion = this.getFileVersion(file);
     return (
       this.savedFiles.get(file.id) === fileVersion ||
-      this.savingFiles.get(file.id) === fileVersion
+      this.savingFiles.get(file.id)?.version === fileVersion
     );
   };
 
@@ -74,7 +77,6 @@ export class FileManager {
       const fileData = files[element.fileId];
       if (fileData && !this.isFileSavedOrBeingSaved(fileData)) {
         addedFiles.set(element.fileId, fileData);
-        this.savingFiles.set(element.fileId, this.getFileVersion(fileData));
       }
     }
 
@@ -82,8 +84,13 @@ export class FileManager {
       return hasPendingImages;
     }
 
+    const write = this._saveFiles({ addedFiles });
+    for (const [id, file] of addedFiles) {
+      this.savingFiles.set(id, { version: this.getFileVersion(file), write });
+    }
+
     try {
-      const savedFiles = await this._saveFiles({ addedFiles });
+      const savedFiles = await write;
 
       for (const [fileId, fileData] of savedFiles) {
         this.savedFiles.set(fileId, this.getFileVersion(fileData));
@@ -92,7 +99,9 @@ export class FileManager {
       return hasPendingImages;
     } finally {
       for (const [fileId] of addedFiles) {
-        this.savingFiles.delete(fileId);
+        if (this.savingFiles.get(fileId)?.write === write) {
+          this.savingFiles.delete(fileId);
+        }
       }
     }
   };
@@ -111,6 +120,10 @@ export class FileManager {
     }
     this._onFileStatusChange?.(ids.map((id) => [id, "loading"]));
 
+    const pending = ids.map((id) => this.savingFiles.get(id)?.write);
+    if (pending.some(Boolean)) {
+      await Promise.allSettled(pending);
+    }
     const { loadedFiles, erroredFiles } = await this._getFiles(ids);
 
     for (const file of loadedFiles) {
@@ -127,22 +140,8 @@ export class FileManager {
     return { loadedFiles, erroredFiles };
   };
 
-  /** a file element prevents unload only if it's being saved regardless of
-   *  its `status`. This ensures that elements who for any reason haven't
-   *  beed set to `saved` status don't prevent unload in future sessions.
-   *  Technically we should prevent unload when the origin client haven't
-   *  yet saved the `status` update to storage, but that should be taken care
-   *  of during regular beforeUnload unsaved files check.
-   */
-  shouldPreventUnload = (elements: readonly ExcalidrawElement[]) => {
-    return elements.some((element) => {
-      return (
-        isInitializedImageElement(element) &&
-        !element.isDeleted &&
-        this.savingFiles.has(element.fileId)
-      );
-    });
-  };
+  shouldPreventUnload = (_elements?: readonly ExcalidrawElement[]) =>
+    this.savingFiles.size > 0;
 
   /**
    * helper to determine if image element status needs updating

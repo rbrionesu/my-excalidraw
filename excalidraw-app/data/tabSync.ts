@@ -1,25 +1,37 @@
 import { STORAGE_KEYS } from "../app_constants";
 
-// in-memory state (this tab's current state) versions. Currently just
-// timestamps of the last time the state was saved to browser storage.
-const LOCAL_STATE_VERSIONS = {
-  [STORAGE_KEYS.VERSION_DATA_STATE]: -1,
-  [STORAGE_KEYS.VERSION_FILES]: -1,
+import { boardKey, DEFAULT_BOARD_ID } from "./boards";
+
+type BrowserStateTypes =
+  | typeof STORAGE_KEYS.VERSION_DATA_STATE
+  | typeof STORAGE_KEYS.VERSION_FILES;
+
+const localStateVersions = new Map<string, number>();
+
+const versionKey = (type: BrowserStateTypes, boardId: string) =>
+  type === STORAGE_KEYS.VERSION_FILES ? type : boardKey(type, boardId);
+
+export const isBrowserStorageStateNewer = (
+  type: BrowserStateTypes,
+  boardId: string = DEFAULT_BOARD_ID,
+) => {
+  const key = versionKey(type, boardId);
+  const storageTimestamp = Number(localStorage.getItem(key) ?? -1);
+  return storageTimestamp > (localStateVersions.get(key) ?? -1);
 };
 
-type BrowserStateTypes = keyof typeof LOCAL_STATE_VERSIONS;
-
-export const isBrowserStorageStateNewer = (type: BrowserStateTypes) => {
-  const storageTimestamp = JSON.parse(localStorage.getItem(type) || "-1");
-  return storageTimestamp > LOCAL_STATE_VERSIONS[type];
-};
-
-export const updateBrowserStateVersion = (type: BrowserStateTypes) => {
+export const updateBrowserStateVersion = (
+  type: BrowserStateTypes,
+  boardId: string = DEFAULT_BOARD_ID,
+) => {
+  const key = versionKey(type, boardId);
   const timestamp = Date.now();
   try {
-    localStorage.setItem(type, JSON.stringify(timestamp));
-    LOCAL_STATE_VERSIONS[type] = timestamp;
+    localStorage.setItem(key, JSON.stringify(timestamp));
+    localStateVersions.set(key, timestamp);
+    return true;
   } catch (error) {
-    console.error("error while updating browser state verison", error);
+    console.error("Error while updating browser state version", error);
+    return false;
   }
 };

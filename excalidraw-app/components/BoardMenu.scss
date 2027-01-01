@@ -1,0 +1,43 @@
+.excalidraw {
+  .board-menu {
+    display: flex;
+  }
+
+  .dropdown-menu.board-menu-content {
+    width: min(17rem, calc(100vw - 1rem));
+
+    .dropdown-menu-container {
+      max-height: var(--radix-dropdown-menu-content-available-height);
+      box-sizing: border-box;
+    }
+
+    .dropdown-menu-item__icon {
+      min-width: 1rem;
+    }
+  }
+
+  .board-menu-list {
+    min-height: 2.25rem;
+    max-height: 45svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .board-menu-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .board-menu-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .board-menu-error {
+    font-size: 0.875rem;
+    color: var(--color-danger);
+  }
+}

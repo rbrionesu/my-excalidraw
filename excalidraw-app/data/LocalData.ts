@@ -7,7 +7,7 @@ import {
 import {
   createStore,
   entries,
-  del,
+  delMany,
   getMany,
   set,
   setMany,
@@ -29,6 +29,7 @@ import type { MaybePromise } from "@excalidraw/common/utility-types";
 import { appJotaiStore, atom } from "../app-jotai";
 import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 
+import { boardExists, boardKey, DEFAULT_BOARD_ID, getBoardIds } from "./boards";
 import { FileManager } from "./FileManager";
 import { FileStatusStore } from "./fileStatusStore";
 import { updateBrowserStateVersion } from "./tabSync";
@@ -41,21 +42,43 @@ class LocalFileManager extends FileManager {
   clearObsoleteFiles = async (opts: {
     currentFileIds: ReadonlySet<FileId>;
   }) => {
-    await entries(filesStore).then((entries) => {
-      for (const [id, imageData] of entries as [FileId, BinaryFileData][]) {
-        // if image is unused (not on canvas) & is older than 1 day, delete it
-        // from storage. We check `lastRetrieved` we care about the last time
-        // the image was used (loaded on canvas), not when it was initially
-        // created.
-        if (
-          (!imageData.lastRetrieved ||
-            Date.now() - imageData.lastRetrieved > 24 * 3600 * 1000) &&
-          !opts.currentFileIds.has(id)
-        ) {
-          del(id, filesStore);
+    try {
+      const files = await entries<FileId, BinaryFileData>(filesStore);
+      const obsolete = new Set(
+        files
+          .filter(
+            ([id, data]) =>
+              !opts.currentFileIds.has(id) &&
+              !this.savingFiles.has(id) &&
+              (!data.lastRetrieved ||
+                Date.now() - data.lastRetrieved > 24 * 3600 * 1000),
+          )
+          .map(([id]) => id),
+      );
+      for (const boardId of getBoardIds()) {
+        if (!obsolete.size) {
+          return;
+        }
+        const key = boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId);
+        const elements = JSON.parse(localStorage.getItem(key) ?? "[]");
+        if (!Array.isArray(elements)) {
+          return;
+        }
+        for (const element of elements) {
+          if (element.fileId) {
+            obsolete.delete(element.fileId);
+          }
         }
       }
-    });
+      if (obsolete.size) {
+        await delMany([...obsolete], filesStore);
+        for (const id of obsolete) {
+          this.savedFiles.delete(id);
+        }
+      }
+    } catch (error) {
+      console.warn(error);
+    }
   };
 }
 
@@ -67,8 +90,11 @@ let lastSave:
     }
   | undefined;
 
-const saveElements = (elements: readonly ExcalidrawElement[]) => {
-  const key = STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS;
+const saveElements = (
+  elements: readonly ExcalidrawElement[],
+  boardId: string,
+) => {
+  const key = boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId);
   const live = getNonDeletedElements(elements);
   const previous = lastSave;
   if (
@@ -91,11 +117,15 @@ const saveElements = (elements: readonly ExcalidrawElement[]) => {
 const saveDataStateToLocalStorage = (
   elements: readonly ExcalidrawElement[],
   appState: AppState,
+  boardId: string,
 ) => {
   const localStorageQuotaExceeded = appJotaiStore.get(
     localStorageQuotaExceededAtom,
   );
   try {
+    if (!boardExists(boardId)) {
+      return false;
+    }
     const _appState = clearAppStateForLocalStorage(appState);
 
     if (
@@ -105,21 +135,26 @@ const saveDataStateToLocalStorage = (
       _appState.openSidebar = null;
     }
 
-    saveElements(elements);
+    saveElements(elements, boardId);
     localStorage.setItem(
-      STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, boardId),
       JSON.stringify(_appState),
     );
-    updateBrowserStateVersion(STORAGE_KEYS.VERSION_DATA_STATE);
+    const success = updateBrowserStateVersion(
+      STORAGE_KEYS.VERSION_DATA_STATE,
+      boardId,
+    );
     if (localStorageQuotaExceeded) {
       appJotaiStore.set(localStorageQuotaExceededAtom, false);
     }
+    return success;
   } catch (error: any) {
     // Unable to access window.localStorage
     console.error(error);
     if (isQuotaExceededError(error) && !localStorageQuotaExceeded) {
       appJotaiStore.set(localStorageQuotaExceededAtom, true);
     }
+    return false;
   }
 };
 
@@ -135,14 +170,21 @@ const isQuotaExceededError = (error: any) => {
 };
 
 export class LocalData {
+  private static saveSucceeded = true;
+
   private static _save = debounce(
     async (
       elements: readonly ExcalidrawElement[],
       appState: AppState,
       files: BinaryFiles,
       onFilesSaved: () => void,
+      boardId: string,
     ) => {
-      saveDataStateToLocalStorage(elements, appState);
+      this.saveSucceeded = saveDataStateToLocalStorage(
+        elements,
+        appState,
+        boardId,
+      );
 
       const hasPendingImages = await this.fileStorage.saveFiles({
         elements,
@@ -161,15 +203,24 @@ export class LocalData {
     appState: AppState,
     files: BinaryFiles,
     onFilesSaved: () => void,
+    boardId: string = DEFAULT_BOARD_ID,
   ) => {
     // we need to make the `isSavePaused` check synchronously (undebounced)
     if (!this.isSavePaused()) {
-      this._save(elements, appState, files, onFilesSaved);
+      this._save(elements, appState, files, onFilesSaved, boardId);
     }
   };
 
   static flushSave = () => {
     this._save.flush();
+    return this.saveSucceeded;
+  };
+
+  static cancelSave = () => {
+    this._save.cancel();
+    this.saveSucceeded = true;
+    lastSave = undefined;
+    appJotaiStore.set(localStorageQuotaExceededAtom, false);
   };
 
   static isSavePaused = () => {

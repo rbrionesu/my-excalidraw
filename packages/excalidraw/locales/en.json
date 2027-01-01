@@ -1,4 +1,18 @@
 {
+  "boards": {
+    "title": "Boards",
+    "defaultName": "Board {{number}}",
+    "name": "Board name",
+    "newBoard": "New board",
+    "duplicateBoard": "Duplicate board",
+    "copyName": "Copy of {{name}}",
+    "renameBoard": "Rename board",
+    "deleteBoard": "Delete board",
+    "confirmDelete": "Delete “{{name}}” and all its contents? This cannot be undone.",
+    "create": "Create",
+    "rename": "Rename",
+    "storageError": "Couldn’t save board changes. Check your browser’s storage and try again."
+  },
   "labels": {
     "paste": "Paste",
     "pasteAsPlaintext": "Paste as plaintext",

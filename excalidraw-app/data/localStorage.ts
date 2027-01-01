@@ -8,13 +8,19 @@ import type { AppState } from "@excalidraw/excalidraw/types";
 
 import { STORAGE_KEYS } from "../app_constants";
 
-export const importFromLocalStorage = () => {
+import { boardKey, DEFAULT_BOARD_ID } from "./boards";
+
+export const importFromLocalStorage = (boardId: string = DEFAULT_BOARD_ID) => {
   let savedElements = null;
   let savedState = null;
 
   try {
-    savedElements = localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
-    savedState = localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
+    savedElements = localStorage.getItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId),
+    );
+    savedState = localStorage.getItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, boardId),
+    );
   } catch (error: any) {
     // Unable to access localStorage
     console.error(error);
@@ -50,9 +56,11 @@ export const importFromLocalStorage = () => {
   return { elements, appState };
 };
 
-export const getElementsStorageSize = () => {
+export const getElementsStorageSize = (boardId: string = DEFAULT_BOARD_ID) => {
   try {
-    const elements = localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
+    const elements = localStorage.getItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId),
+    );
     const elementsSize = elements?.length || 0;
     return elementsSize;
   } catch (error: any) {
@@ -61,13 +69,15 @@ export const getElementsStorageSize = () => {
   }
 };
 
-export const getTotalStorageSize = () => {
+export const getTotalStorageSize = (boardId: string = DEFAULT_BOARD_ID) => {
   try {
-    const appState = localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
+    const appState = localStorage.getItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, boardId),
+    );
 
     const appStateSize = appState?.length || 0;
 
-    return appStateSize + getElementsStorageSize();
+    return appStateSize + getElementsStorageSize(boardId);
   } catch (error: any) {
     console.error(error);
     return 0;

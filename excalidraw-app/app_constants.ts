@@ -3,6 +3,8 @@ export const SAVE_TO_LOCAL_STORAGE_TIMEOUT = 300;
 export const SYNC_BROWSER_TABS_TIMEOUT = 50;
 
 export const STORAGE_KEYS = {
+  BOARDS: "excalidraw-boards",
+  ACTIVE_BOARD: "excalidraw-active-board",
   LOCAL_STORAGE_ELEMENTS: "excalidraw",
   LOCAL_STORAGE_APP_STATE: "excalidraw-state",
   LOCAL_STORAGE_THEME: "excalidraw-theme",

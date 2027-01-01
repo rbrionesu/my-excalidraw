@@ -3,33 +3,43 @@ import { t } from "@excalidraw/excalidraw/i18n";
 import React from "react";
 
 import { STORAGE_KEYS } from "../app_constants";
+import { boardKey, clearBoard } from "../data/boards";
+import { LocalData } from "../data/LocalData";
 
-const showSavedScene = (node: HTMLTextAreaElement | null) => {
+const showSavedScene = (node: HTMLTextAreaElement | null, boardId: string) => {
   if (!node) {
     return;
   }
 
   try {
     const storage = node.ownerDocument.defaultView?.localStorage;
-    node.value = storage?.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS) ?? "";
+    node.value =
+      storage?.getItem(
+        boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId),
+      ) ?? "";
   } catch (error) {
     console.error(error);
   }
 };
 
-const clearCanvas = (event: React.MouseEvent<HTMLButtonElement>) => {
+const clearCanvas = (
+  event: React.MouseEvent<HTMLButtonElement>,
+  boardId: string,
+) => {
   const view = event.currentTarget.ownerDocument.defaultView;
   try {
-    view?.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS);
-    view?.localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
-    view?.location.reload();
+    if (view) {
+      LocalData.cancelSave();
+      clearBoard(view.localStorage, boardId);
+      view.location.reload();
+    }
   } catch (error) {
     console.error(error);
   }
 };
 
 export class TopErrorBoundary extends React.Component<
-  React.PropsWithChildren,
+  React.PropsWithChildren<{ boardId: string }>,
   { hasError: boolean }
 > {
   state = { hasError: false };
@@ -63,7 +73,13 @@ export class TopErrorBoundary extends React.Component<
           <div className="ErrorSplash-paragraph align-center">
             <Trans
               i18nKey="errorSplash.clearCanvasMessage"
-              button={(el) => <button onClick={clearCanvas}>{el}</button>}
+              button={(el) => (
+                <button
+                  onClick={(event) => clearCanvas(event, this.props.boardId)}
+                >
+                  {el}
+                </button>
+              )}
             />
             <div className="smaller">{t("errorSplash.clearCanvasCaveat")}</div>
           </div>
@@ -71,7 +87,7 @@ export class TopErrorBoundary extends React.Component<
             <label className="ErrorSplash-details">
               {t("errorSplash.sceneContent")}
               <textarea
-                ref={showSavedScene}
+                ref={(node) => showSavedScene(node, this.props.boardId)}
                 rows={5}
                 onFocus={(event) => event.currentTarget.select()}
                 readOnly

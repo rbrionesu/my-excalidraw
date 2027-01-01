@@ -1,4 +1,18 @@
 {
+  "boards": {
+    "title": "Tableros",
+    "defaultName": "Tablero {{number}}",
+    "name": "Nombre del tablero",
+    "newBoard": "Nuevo tablero",
+    "duplicateBoard": "Duplicar tablero",
+    "copyName": "Copia de {{name}}",
+    "renameBoard": "Cambiar nombre del tablero",
+    "deleteBoard": "Eliminar tablero",
+    "confirmDelete": "¿Quieres eliminar «{{name}}» y todo su contenido? Esta acción no se puede deshacer.",
+    "create": "Crear",
+    "rename": "Cambiar nombre",
+    "storageError": "No se han podido guardar los cambios en los tableros. Comprueba el almacenamiento del navegador y vuelve a intentarlo."
+  },
   "labels": {
     "paste": "Pegar",
     "pasteAsPlaintext": "Pegar como texto sin formato",
