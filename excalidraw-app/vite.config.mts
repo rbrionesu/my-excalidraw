@@ -7,7 +7,6 @@ import { VitePWA } from "vite-plugin-pwa";
 import checker from "vite-plugin-checker";
 import { createHtmlPlugin } from "vite-plugin-html";
 import Sitemap from "vite-plugin-sitemap";
-import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
 import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
@@ -145,6 +144,7 @@ export default defineConfig(({ mode }) => {
   const mermaidChunkFileNames = new Set<string>();
   // https://vitejs.dev/config/
   return {
+    define: { "import.meta.env.LOCAL_EDITOR": "true" },
     css: {
       preprocessorOptions: {
         scss: {
@@ -211,7 +211,6 @@ export default defineConfig(({ mode }) => {
         },
       },
       sourcemap: true,
-      // don't auto-inline small assets (i.e. fonts hosted on CDN)
       assetsInlineLimit: 0,
     },
     plugins: [
@@ -223,7 +222,6 @@ export default defineConfig(({ mode }) => {
         // its static in public folder
         generateRobotsTxt: false,
       }),
-      woff2BrowserPlugin(),
       lazyChunksPlugin(
         /[\\/]node_modules[\\/]@excalidraw[\\/]mermaid-to-excalidraw[\\/]/,
         mermaidChunkFileNames,
@@ -298,8 +296,7 @@ export default defineConfig(({ mode }) => {
                   maxAgeSeconds: 60 * 60 * 24 * 90, // 90 days
                 },
                 cacheableResponse: {
-                  // 0 to cache "opaque" responses from cross-origin requests (i.e. CDN)
-                  statuses: [0, 200],
+                  statuses: [200],
                 },
               },
             },
