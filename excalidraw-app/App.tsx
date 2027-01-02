@@ -8,13 +8,7 @@ import {
 import { CommandPalette } from "@excalidraw/excalidraw/components/CommandPalette/CommandPalette";
 import { DEFAULT_CATEGORIES } from "@excalidraw/excalidraw/components/CommandPalette/categories";
 import { OverwriteConfirmDialog } from "@excalidraw/excalidraw/components/OverwriteConfirm/OverwriteConfirm";
-import {
-  EVENT,
-  debounce,
-  isTestEnv,
-  preventUnload,
-  isDevEnv,
-} from "@excalidraw/common";
+import { EVENT, debounce, isTestEnv, preventUnload } from "@excalidraw/common";
 import polyfill from "@excalidraw/excalidraw/polyfill";
 import {
   lazy,
@@ -47,7 +41,6 @@ import type {
 import CustomStats from "./CustomStats";
 import { Provider, useAtomValue, appJotaiStore } from "./app-jotai";
 import { STORAGE_KEYS, SYNC_BROWSER_TABS_TIMEOUT } from "./app_constants";
-import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import { BoardMenu } from "./components/BoardMenu";
@@ -72,11 +65,6 @@ import { useBoards } from "./useBoards";
 import { createSlide, focusSlide } from "./presentation/slides";
 import { getPreferredLanguage } from "./app-language/language-detector";
 import { useAppLangCode } from "./app-language/language-state";
-import DebugCanvas, {
-  debugRenderer,
-  isVisualDebuggerEnabled,
-  loadSavedDebugState,
-} from "./components/DebugCanvas";
 
 import "./index.scss";
 
@@ -173,7 +161,6 @@ const ExcalidrawWrapper = ({
       mounted.current = false;
     };
   }, []);
-  const debugCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useOnExcalidrawStateChange(
     (appState) => appState.openDialog?.name === "ttd",
@@ -189,25 +176,6 @@ const ExcalidrawWrapper = ({
     adapter: LibraryIndexedDBAdapter,
     migrationAdapter: LibraryLocalStorageMigrationAdapter,
   });
-
-  const [, forceRefresh] = useState(false);
-
-  useEffect(() => {
-    if (isDevEnv()) {
-      const debugState = loadSavedDebugState();
-
-      if (debugState.enabled) {
-        if (!window.visualDebug) {
-          window.visualDebug = {
-            data: [],
-          };
-        }
-        forceRefresh((prev) => !prev);
-      } else {
-        delete window.visualDebug;
-      }
-    }
-  }, [excalidrawAPI]);
 
   useEffect(() => {
     if (!excalidrawAPI) {
@@ -397,16 +365,6 @@ const ExcalidrawWrapper = ({
         activeId,
       );
     }
-
-    // Render the debug scene if the debug canvas is available
-    if (debugCanvasRef.current && excalidrawAPI) {
-      debugRenderer(
-        debugCanvasRef.current,
-        appState,
-        elements,
-        window.devicePixelRatio,
-      );
-    }
   };
 
   const renderCustomStats = (
@@ -518,7 +476,6 @@ const ExcalidrawWrapper = ({
         theme={appTheme}
         openSlides={openSlides}
         addSlideFrame={addSlideFrame}
-        refresh={() => forceRefresh((prev) => !prev)}
       />
       <SlideFrameTool onSelect={addSlideFrame} />
       <SlidesShortcut />
@@ -533,7 +490,6 @@ const ExcalidrawWrapper = ({
         <OverwriteConfirmDialog.Actions.ExportToImage />
         <OverwriteConfirmDialog.Actions.SaveToDisk />
       </OverwriteConfirmDialog>
-      <AppFooter onChange={() => excalidrawAPI?.refresh()} />
       {localStorageQuotaExceeded && (
         <div className="alert alert--danger">
           {t("alerts.localStorageQuotaExceeded")}
@@ -560,8 +516,6 @@ const ExcalidrawWrapper = ({
               if (pwaEvent) {
                 pwaEvent.prompt();
                 pwaEvent.userChoice.then(() => {
-                  // event cannot be reused, but we'll hopefully
-                  // grab new one as the event should be fired again
                   pwaEvent = null;
                 });
               }
@@ -569,13 +523,6 @@ const ExcalidrawWrapper = ({
           },
         ]}
       />
-      {isVisualDebuggerEnabled() && excalidrawAPI && (
-        <DebugCanvas
-          appState={excalidrawAPI.getAppState()}
-          scale={window.devicePixelRatio}
-          ref={debugCanvasRef}
-        />
-      )}
     </Excalidraw>
   );
 };

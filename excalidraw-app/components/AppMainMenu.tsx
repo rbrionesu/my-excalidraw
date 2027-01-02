@@ -1,26 +1,21 @@
 import {
   GithubIcon,
-  eyeIcon,
   playerPlayIcon,
   sidebarRightIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { MainMenu, useI18n } from "@excalidraw/excalidraw/index";
 import React from "react";
 
-import { isDevEnv } from "@excalidraw/common";
-
 import type { Theme } from "@excalidraw/element/types";
 
 import { LanguageList } from "../app-language/LanguageList";
 
-import { saveDebugState } from "./DebugCanvas";
 import { SlideFrameItem } from "./SlideFrameItem";
 
 export const AppMainMenu: React.FC<{
   theme: Theme | "system";
   openSlides: () => void;
   addSlideFrame: () => void;
-  refresh: () => void;
 }> = React.memo((props) => {
   const { t } = useI18n();
   return (
@@ -49,23 +44,6 @@ export const AppMainMenu: React.FC<{
       >
         GitHub
       </MainMenu.ItemLink>
-      {isDevEnv() && (
-        <MainMenu.Item
-          icon={eyeIcon}
-          onSelect={() => {
-            if (window.visualDebug) {
-              delete window.visualDebug;
-              saveDebugState({ enabled: false });
-            } else {
-              window.visualDebug = { data: [] };
-              saveDebugState({ enabled: true });
-            }
-            props.refresh();
-          }}
-        >
-          Visual Debug
-        </MainMenu.Item>
-      )}
       <MainMenu.DefaultItems.ClearCanvas />
       <MainMenu.Separator />
       <MainMenu.DefaultItems.Preferences />
