@@ -95,6 +95,17 @@ export const CodeWysiwyg = ({
       app.ownerDocument.removeEventListener("pointerdown", outside, true);
   }, [app]);
 
+  useLayoutEffect(() => {
+    if (textarea.current) {
+      textarea.current.scrollTop = 0;
+      textarea.current.scrollLeft = 0;
+    }
+    if (mirror.current) {
+      mirror.current.scrollTop = 0;
+      mirror.current.scrollLeft = 0;
+    }
+  }, [layout.width, layout.height]);
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     event.stopPropagation();
     if (event.nativeEvent.isComposing) {
@@ -202,6 +213,7 @@ export const CodeWysiwyg = ({
           </pre>
           <textarea
             ref={textarea}
+            className="CodeWysiwyg__textarea"
             value={element.code}
             aria-label={t("element.code")}
             spellCheck={false}
