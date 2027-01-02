@@ -1,16 +1,20 @@
 # my-excalidraw
 
-An independent, unofficial fork of [Excalidraw](https://github.com/excalidraw/excalidraw) for local use. Sketch on multiple boards, find a drawing by name or thumbnail, and keep different boards open in separate tabs. Drawings autosave in your browser without an account or a remote backend.
+An independent, unofficial fork of [Excalidraw](https://github.com/excalidraw/excalidraw) for local use. Sketch on multiple boards, organize them with `#tags`, search across board names and contents, and keep different boards open in separate tabs. Drawings autosave in your browser without an account or a remote backend.
 
-![The floating Boards menu with previews of a mountain sketch, a packing list and a route diagram](.github/assets/boards.png)
+![The floating Boards menu with #tag filters, direct tag controls, and previews of a mountain sketch, a packing list, and a route diagram](.github/assets/boards.png)
 
 ## Work with boards
 
 Open **Boards** next to the main menu in the upper left. Your existing drawing appears as **Board 1**.
 
-- **Create or switch.** Choose **+ New** for a blank board, or search by name and select a thumbnail. A check marks the active board.
-- **Manage a board.** Open the three dots beside its name to rename, duplicate or delete it. Deletion requires confirmation and cannot be undone. The last board cannot be deleted.
-- **Use multiple tabs.** Each tab remembers its board when you reload. A new tab opens the last board you used. The library is shared across boards.
+- **Create or switch.** Choose **+ New** for a blank board (with optional tags), or select any board thumbnail. A check marks the active board.
+- **Search inside boards.** Type in **Search boards** to match board names, `#tags`, and text inside every board (canvas text, bound labels, frame titles, and slide speaker notes). Matching boards show a highlighted snippet from the board content. Search uses an incremental local text index so typing stays instant without reparsing saved scenes.
+- **Organize with `#tags`.** Filter the board list with the `#tag` pills below the search bar (combining multiple tags and search queries). Add tags directly on any board card with `+`, click `×` on a tag pill to remove it in one click, or choose **Tags** in the three-dot menu.
+- **Manage a board.** Open the three dots beside a board's name to rename it, edit its tags, duplicate it (keeping its tags), or delete it. Deletion requires confirmation and cannot be undone. The last board cannot be deleted.
+- **Use multiple tabs.** Each tab remembers its board when you reload. A new tab opens the last board you used. Board tags, search indexes, and the library stay in sync across tabs.
+
+![Searching inside boards highlights matching text snippets across board contents](.github/assets/boards-search.png)
 
 Switching boards starts a fresh undo history. Duplicate a board first if you want to keep an earlier version.
 
