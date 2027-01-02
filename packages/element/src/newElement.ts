@@ -1,5 +1,8 @@
 import {
   DEFAULT_ELEMENT_PROPS,
+  DEFAULT_CODE_BLOCK_FONT_SIZE,
+  DEFAULT_CODE_BLOCK_LINE_HEIGHT,
+  FONT_FAMILY,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_TEXT_ALIGN,
@@ -26,6 +29,8 @@ import {
   getResizedElementAbsoluteCoords,
 } from "./bounds";
 import { newElementWith } from "./mutateElement";
+import { getCodeBlockDimensions } from "./codeBlock";
+import { normalizeCodeString } from "./codeHighlight";
 import {
   normalizeStickyNoteBackgroundColor,
   normalizeStickyNoteStrokeColor,
@@ -61,6 +66,7 @@ import type {
   ExcalidrawElbowArrowElement,
   ExcalidrawLineElement,
   ExcalidrawStickyNoteElement,
+  ExcalidrawCodeElement,
 } from "./types";
 
 export type ElementConstructorOpts = MarkOptional<
@@ -239,6 +245,34 @@ export const normalizeStickyNote = <T extends ExcalidrawStickyNoteElement>(
   element: T,
 ): T => {
   return normalizeStickyNoteGeometry(normalizeStickyNoteStyle(element));
+};
+
+export const newCodeElement = (
+  opts: ElementConstructorOpts &
+    Partial<ExcalidrawCodeElement> & {
+      renderEnvironment?: RenderEnvironment;
+    },
+): NonDeleted<ExcalidrawCodeElement> => {
+  const element = {
+    ..._newElementBase<ExcalidrawCodeElement>("code", {
+      ...opts,
+      roughness: 0,
+      strokeWidth: 1,
+      roundness: null,
+    }),
+    code: normalizeCodeString(opts.code ?? ""),
+    language: opts.language ?? "plaintext",
+    codeTheme: opts.codeTheme ?? "auto",
+    showLineNumbers: opts.showLineNumbers ?? false,
+    wordWrap: opts.wordWrap ?? false,
+    fontSize: opts.fontSize ?? DEFAULT_CODE_BLOCK_FONT_SIZE,
+    fontFamily: opts.fontFamily ?? FONT_FAMILY.Cascadia,
+    lineHeight: opts.lineHeight ?? DEFAULT_CODE_BLOCK_LINE_HEIGHT,
+  };
+  return {
+    ...element,
+    ...getCodeBlockDimensions(element, opts.renderEnvironment),
+  };
 };
 
 export const newStickyNoteElement = (

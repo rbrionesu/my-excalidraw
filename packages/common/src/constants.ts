@@ -6,6 +6,7 @@ import type {
   NormalizedZoomValue,
   RoundnessType,
   StrokeStyle,
+  UnitlessLineHeight,
   Zoom,
 } from "./types";
 
@@ -351,6 +352,16 @@ export const FRAME_STYLE = {
 
 export const MIN_FONT_SIZE = 1;
 export const DEFAULT_FONT_SIZE = 20;
+
+export const DEFAULT_CODE_BLOCK_FONT_SIZE = 16;
+export const DEFAULT_CODE_BLOCK_LINE_HEIGHT = 1.5 as UnitlessLineHeight;
+export const DEFAULT_CODE_BLOCK_MIN_WIDTH = 280;
+export const DEFAULT_CODE_BLOCK_PADDING_X = 16;
+export const DEFAULT_CODE_BLOCK_PADDING_Y = 14;
+export const DEFAULT_CODE_BLOCK_HEADER_HEIGHT = 32;
+export const DEFAULT_CODE_BLOCK_RADIUS = 8;
+export const DEFAULT_CODE_BLOCK_TAB_SIZE = 2;
+export const DEFAULT_CODE_BLOCK_GUTTER_PADDING_RIGHT = 12;
 export const STICKY_NOTE_MIN_FONT_SIZE = 16;
 export const STICKY_NOTE_MAX_FONT_SIZE = 512;
 export const STICKY_NOTE_FALLBACK_FONT_SIZE = 28;
@@ -693,6 +704,7 @@ export const TOOL_TYPE = {
   frame: "frame",
   magicframe: "magicframe",
   stickynote: "stickynote",
+  code: "code",
   embeddable: "embeddable",
   laser: "laser",
   autoshape: "autoshape",

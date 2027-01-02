@@ -13,7 +13,7 @@ import type {
 } from "./types";
 
 export const getBoundTextElementId = (container: ExcalidrawElement | null) => {
-  return container?.boundElements?.length
+  return container?.type !== "code" && container?.boundElements?.length
     ? container?.boundElements?.find((ele) => ele.type === "text")?.id || null
     : null;
 };
@@ -54,7 +54,10 @@ export const getContainerElement = <
     return null;
   }
   if (element.containerId) {
-    return (elementsMap.get(element.containerId) || null) as R | null;
+    const container = elementsMap.get(element.containerId);
+    return container?.type === "code"
+      ? null
+      : ((container || null) as R | null);
   }
   return null;
 };

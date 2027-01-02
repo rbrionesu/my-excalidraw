@@ -31,6 +31,7 @@ import type {
   ExcalidrawFlowchartNodeElement,
   ExcalidrawLinearElementSubType,
   ExcalidrawStickyNoteElement,
+  ExcalidrawCodeElement,
 } from "./types";
 import type { ElementOrToolType } from "./types";
 
@@ -70,6 +71,12 @@ export const isTextElement = <T extends ExcalidrawElement>(
   element: T | null,
 ): element is T & ExcalidrawTextElement => {
   return element != null && element.type === "text";
+};
+
+export const isCodeElement = <T extends ExcalidrawElement>(
+  element: T | null | undefined,
+): element is T & ExcalidrawCodeElement => {
+  return element?.type === "code";
 };
 
 export const isStickyNoteElement = <T extends ExcalidrawElement>(
@@ -207,6 +214,7 @@ export const isBindableElement = <T extends ExcalidrawElement>(
     (!element.locked || includeLocked === true) &&
     (element.type === "rectangle" ||
       element.type === "stickynote" ||
+      element.type === "code" ||
       element.type === "diamond" ||
       element.type === "ellipse" ||
       element.type === "image" ||
@@ -225,6 +233,7 @@ export const isRectanguloidElement = <T extends ExcalidrawElement>(
     element != null &&
     (element.type === "rectangle" ||
       element.type === "stickynote" ||
+      element.type === "code" ||
       element.type === "diamond" ||
       element.type === "image" ||
       element.type === "iframe" ||
@@ -244,6 +253,7 @@ export const isRectangularElement = <T extends ExcalidrawElement>(
     element != null &&
     (element.type === "rectangle" ||
       element.type === "stickynote" ||
+      element.type === "code" ||
       element.type === "image" ||
       element.type === "text" ||
       element.type === "iframe" ||
@@ -281,6 +291,7 @@ export const isExcalidrawElement = (
     case "diamond":
     case "rectangle":
     case "stickynote":
+    case "code":
     case "iframe":
     case "embeddable":
     case "ellipse":
@@ -306,6 +317,7 @@ export const isFlowchartNodeElement = <T extends ExcalidrawElement>(
   return (
     element.type === "rectangle" ||
     element.type === "stickynote" ||
+    element.type === "code" ||
     element.type === "ellipse" ||
     element.type === "diamond"
   );
@@ -431,6 +443,7 @@ export const isEligibleFrameChildType = (type: ElementOrToolType) => {
   switch (type) {
     case "rectangle":
     case "stickynote":
+    case "code":
     case "diamond":
     case "ellipse":
     case "arrow":

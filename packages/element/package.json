@@ -91,7 +91,9 @@
     "@excalidraw/fractional-indexing": "workspace:*",
     "@excalidraw/math": "workspace:*",
     "@excalidraw/sloppy": "workspace:*",
+    "highlight.js": "11.13.0",
     "lodash.throttle": "4.1.1",
+    "lowlight": "3.3.0",
     "perfect-freehand": "1.2.0"
   },
   "devDependencies": {

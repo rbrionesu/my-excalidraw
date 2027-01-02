@@ -110,6 +110,48 @@ export type ExcalidrawRectangleElement = _ExcalidrawElementBase & {
   type: "rectangle";
 };
 
+export type CodeBlockTheme = "auto" | "light" | "dark";
+
+export type CodeLanguage =
+  | "plaintext"
+  | "typescript"
+  | "javascript"
+  | "python"
+  | "html"
+  | "css"
+  | "json"
+  | "bash"
+  | "sql"
+  | "go"
+  | "rust"
+  | "java"
+  | "c"
+  | "cpp"
+  | "csharp"
+  | "php"
+  | "ruby"
+  | "yaml"
+  | "markdown"
+  | "dockerfile"
+  | "diff"
+  | "graphql"
+  | "kotlin"
+  | "swift"
+  | "xml";
+
+export type ExcalidrawCodeElement = _ExcalidrawElementBase &
+  Readonly<{
+    type: "code";
+    code: string;
+    language: CodeLanguage;
+    codeTheme: CodeBlockTheme;
+    showLineNumbers: boolean;
+    wordWrap: boolean;
+    fontSize: number;
+    fontFamily: FontFamily;
+    lineHeight: UnitlessLineHeight;
+  }>;
+
 export type ExcalidrawStickyNoteElement = _ExcalidrawElementBase &
   Readonly<{
     type: "stickynote";
@@ -241,12 +283,14 @@ export type ExcalidrawGenericElement =
   | ExcalidrawEllipseElement;
 
 export type ExcalidrawFlowchartNodeElement =
+  | ExcalidrawCodeElement
   | ExcalidrawRectangleElement
   | ExcalidrawStickyNoteElement
   | ExcalidrawDiamondElement
   | ExcalidrawEllipseElement;
 
 export type ExcalidrawRectanguloidElement =
+  | ExcalidrawCodeElement
   | ExcalidrawRectangleElement
   | ExcalidrawStickyNoteElement
   | ExcalidrawImageElement
@@ -263,6 +307,7 @@ export type ExcalidrawRectanguloidElement =
  * between peers and contain no state local to the peer.
  */
 export type ExcalidrawElement =
+  | ExcalidrawCodeElement
   | ExcalidrawGenericElement
   | ExcalidrawStickyNoteElement
   | ExcalidrawTextElement
@@ -333,6 +378,7 @@ export type ExcalidrawTextElement = _ExcalidrawElementBase &
   }>;
 
 export type ExcalidrawBindableElement =
+  | ExcalidrawCodeElement
   | ExcalidrawRectangleElement
   | ExcalidrawStickyNoteElement
   | ExcalidrawDiamondElement
@@ -590,6 +636,7 @@ export type ToolType =
   | "frame"
   | "magicframe"
   | "stickynote"
+  | "code"
   | "embeddable"
   | "laser"
   | "autoshape"
@@ -645,6 +692,7 @@ export type ElementShapes = {
   line: Drawable[];
   text: null;
   stickynote: null;
+  code: null;
   image: null;
   frame: null;
   magicframe: null;

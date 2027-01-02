@@ -65,6 +65,7 @@ import {
   isImageElement,
   isLinearElement,
   isStickyNoteElement,
+  isCodeElement,
   isTextElement,
 } from "./typeChecks";
 
@@ -74,6 +75,7 @@ import {
   getStickyNoteResizeIntent,
   updateStickyNoteLayout,
 } from "./stickyNote";
+import { getCodeBlockDimensions } from "./codeBlock";
 
 import type { RenderEnvironment } from "./renderEnvironment";
 
@@ -792,6 +794,40 @@ export const resizeSingleElement = (
     );
   }
 
+  if (isCodeElement(latestElement)) {
+    if (
+      (handleDirection !== "e" && handleDirection !== "w") ||
+      !Number.isFinite(nextWidth)
+    ) {
+      return;
+    }
+    const { width, height } = getCodeBlockDimensions(
+      { ...latestElement, width: nextWidth, wordWrap: true },
+      renderEnvironment,
+    );
+    const origin = getResizedOrigin(
+      pointFrom(origElement.x, origElement.y),
+      origElement.width,
+      origElement.height,
+      width,
+      height,
+      origElement.angle,
+      handleDirection === "w" ? "sw" : "se",
+      false,
+      shouldResizeFromCenter,
+    );
+    scene.mutateElement(
+      latestElement,
+      { ...origin, width, height, wordWrap: true },
+      {
+        informMutation: shouldInformMutation,
+        isDragging: false,
+      },
+    );
+    updateBoundElements(latestElement, scene, { renderEnvironment });
+    return;
+  }
+
   // Constraints and font scaling use magnitudes. Keep the signs for the
   // geometry below, where crossing the opposite edge flips the element.
   const flipFactorX = nextWidth < 0 ? -1 : 1;
@@ -1459,6 +1495,7 @@ export const resizeMultipleElements = (
         fontSize?: ExcalidrawTextElement["fontSize"];
         scale?: ExcalidrawImageElement["scale"];
         boundTextFontSize?: ExcalidrawTextElement["fontSize"];
+        wordWrap?: boolean;
         startBinding?: ExcalidrawElbowArrowElement["startBinding"];
         endBinding?: ExcalidrawElbowArrowElement["endBinding"];
         fixedSegments?: ExcalidrawElbowArrowElement["fixedSegments"];
@@ -1502,6 +1539,18 @@ export const resizeMultipleElements = (
         angle,
         ...rescaledPoints,
       };
+
+      if (isCodeElement(orig)) {
+        update.wordWrap = orig.wordWrap || width !== orig.width;
+        const dimensions = getCodeBlockDimensions(
+          { ...orig, width, wordWrap: update.wordWrap },
+          renderEnvironment,
+        );
+        update.x += (width - dimensions.width) / 2;
+        update.y += (height - dimensions.height) / 2;
+        update.width = dimensions.width;
+        update.height = dimensions.height;
+      }
 
       if (orig.type === "ellipse" && orig.arc) {
         // also when not flipped: dragging back across undoes an earlier flip

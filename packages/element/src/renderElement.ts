@@ -12,6 +12,8 @@ import {
 
 import {
   BOUND_TEXT_PADDING,
+  DEFAULT_CODE_BLOCK_GUTTER_PADDING_RIGHT,
+  DEFAULT_CODE_BLOCK_RADIUS,
   DEFAULT_REDUCED_GLOBAL_ALPHA,
   ELEMENT_READY_TO_ERASE_OPACITY,
   FRAME_STYLE,
@@ -38,6 +40,12 @@ import type { Zoom } from "@excalidraw/common";
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
+import {
+  computeCodeBlockLayout,
+  getCodeBlockPalette,
+  resolveCodeBlockTheme,
+} from "./codeBlock";
+import { getCodeLanguageLabel } from "./codeHighlight";
 
 import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
 import { getUncroppedImageElement } from "./cropElement";
@@ -48,7 +56,7 @@ import {
   getBoundTextMaxWidth,
 } from "./textElement";
 import { getBoundTextElement, getContainerElement } from "./boundText";
-import { getLineHeightInPx } from "./textMeasurements";
+import { getLineHeightInPx, getLineWidth } from "./textMeasurements";
 import {
   isTextElement,
   isLinearElement,
@@ -79,6 +87,7 @@ import type {
   NonDeleted,
   NonDeletedExcalidrawElement,
   ExcalidrawFreeDrawElement,
+  ExcalidrawCodeElement,
   ExcalidrawImageElement,
   ExcalidrawTextElementWithContainer,
   NonDeletedSceneElementsMap,
@@ -337,6 +346,7 @@ const generateElementCanvas = (
     element.type !== "text" &&
     element.type !== "image" &&
     element.type !== "stickynote" &&
+    element.type !== "code" &&
     (element.type !== "freedraw" || element.backgroundColor !== "transparent");
   const rc = needsRoughCanvas
     ? rough.canvas(canvas)
@@ -480,6 +490,97 @@ export const withSavedContext = (
   }
 };
 
+export const invalidateCodeElementsCache = (
+  elements: readonly ExcalidrawElement[],
+) => {
+  for (const element of elements) {
+    if (element.type === "code") {
+      elementWithCanvasCache.delete(element);
+    }
+  }
+};
+
+const drawCodeElement = (
+  element: ExcalidrawCodeElement,
+  context: CanvasRenderingContext2D,
+  renderConfig: StaticCanvasRenderConfig,
+) => {
+  const { renderEnvironment, theme } = renderConfig;
+  const palette = getCodeBlockPalette(resolveCodeBlockTheme(element, theme));
+  const layout = computeCodeBlockLayout(element, renderEnvironment);
+  const {
+    width,
+    height,
+    headerHeight,
+    contentX,
+    contentY,
+    lineHeightPx,
+    fontString,
+  } = layout;
+  const radius = DEFAULT_CODE_BLOCK_RADIUS;
+  const right = width - 0.5;
+  const bottom = height - 0.5;
+  context.beginPath();
+  context.moveTo(radius + 0.5, 0.5);
+  context.arcTo(right, 0.5, right, bottom, radius);
+  context.arcTo(right, bottom, 0.5, bottom, radius);
+  context.arcTo(0.5, bottom, 0.5, 0.5, radius);
+  context.arcTo(0.5, 0.5, right, 0.5, radius);
+  context.closePath();
+  context.fillStyle = palette.background;
+  context.fill();
+  context.save();
+  context.clip();
+  context.fillStyle = palette.headerDivider;
+  context.fillRect(1, headerHeight - 1, width - 2, 1);
+  context.textRendering = TEXT_RENDERING;
+  context.direction = "ltr";
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.font = "500 12px system-ui, sans-serif";
+  context.fillStyle = palette.headerText;
+  context.fillText(
+    getCodeLanguageLabel(element.language),
+    layout.paddingX,
+    headerHeight / 2,
+  );
+
+  const numberX = contentX - DEFAULT_CODE_BLOCK_GUTTER_PADDING_RIGHT;
+  if (element.showLineNumbers) {
+    context.fillStyle = palette.gutterDivider;
+    context.fillRect(
+      Math.round((numberX + contentX) / 2),
+      contentY,
+      1,
+      layout.visualLines.length * lineHeightPx,
+    );
+  }
+  context.font = fontString;
+  context.textBaseline = "alphabetic";
+  const baseline =
+    contentY +
+    getVerticalOffset(element.fontFamily, element.fontSize, lineHeightPx);
+  for (const [index, line] of layout.visualLines.entries()) {
+    const y = baseline + index * lineHeightPx;
+    if (element.showLineNumbers && line.logicalLineNumber !== null) {
+      context.textAlign = "right";
+      context.fillStyle = palette.lineNumber;
+      context.fillText(String(line.logicalLineNumber), numberX, y);
+      context.textAlign = "left";
+    }
+    let x = contentX;
+    for (const token of line.tokens) {
+      context.fillStyle = palette.tokens[token.type];
+      context.fillText(token.text, x, y);
+      x += getLineWidth(token.text, fontString, renderEnvironment);
+    }
+  }
+  context.restore();
+  context.strokeStyle = palette.border;
+  context.lineWidth = 1;
+  context.stroke();
+};
+
 const drawElementOnCanvas = (
   element: NonDeletedExcalidrawElement,
   rc: RoughCanvas,
@@ -487,6 +588,12 @@ const drawElementOnCanvas = (
   renderConfig: StaticCanvasRenderConfig,
 ) => {
   switch (element.type) {
+    case "code": {
+      withSavedContext(context, () =>
+        drawCodeElement(element, context, renderConfig),
+      );
+      break;
+    }
     case "stickynote": {
       withSavedContext(context, () => {
         context.fillStyle = `rgba(0, 0, 0, ${STICKY_NOTE_SHADOW_OPACITY})`;
@@ -1354,6 +1461,7 @@ const drawElement = (
     }
     case "rectangle":
     case "stickynote":
+    case "code":
     case "diamond":
     case "ellipse":
     case "line":

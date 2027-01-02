@@ -8,6 +8,7 @@ import { LinearElementEditor } from "./linearElementEditor";
 import { mutateElement } from "./mutateElement";
 import {
   newArrowElement,
+  newCodeElement,
   newElement,
   newStickyNoteElement,
 } from "./newElement";
@@ -249,6 +250,20 @@ const cloneFlowchartNode = (
     fillStyle: template.fillStyle,
     strokeStyle: template.strokeStyle,
   };
+
+  if (template.type === "code") {
+    return newCodeElement({
+      ...commonNodeProps,
+      code: template.code,
+      language: template.language,
+      codeTheme: template.codeTheme,
+      fontFamily: template.fontFamily,
+      fontSize: template.fontSize,
+      lineHeight: template.lineHeight,
+      showLineNumbers: template.showLineNumbers,
+      wordWrap: template.wordWrap,
+    });
+  }
 
   const node =
     template.type === "stickynote"

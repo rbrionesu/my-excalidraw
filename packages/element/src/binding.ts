@@ -590,7 +590,8 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
     : null;
   const otherIsTransparent =
     isOverlapping && oppositeElement
-      ? isTransparent(oppositeElement.backgroundColor)
+      ? oppositeElement.type !== "code" &&
+        isTransparent(oppositeElement.backgroundColor)
       : false;
   const isNested =
     hit &&

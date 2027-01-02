@@ -240,7 +240,10 @@ export const getTransformHandlesFromCoords = (
       );
     }
   }
-  if (Math.abs(height) > minimumSizeForEightHandles) {
+  if (
+    Math.abs(height) > minimumSizeForEightHandles ||
+    (omitSides.nw && omitSides.ne && omitSides.sw && omitSides.se)
+  ) {
     if (!omitSides.w) {
       transformHandles.w = generateTransformHandle(
         x1 - dashedLineMargin - handleMarginX + centeringOffset,
@@ -302,6 +305,8 @@ export const getTransformHandles = (
         omitSides = OMIT_SIDES_FOR_LINE_BACKSLASH;
       }
     }
+  } else if (element.type === "code") {
+    omitSides = { n: true, s: true, nw: true, ne: true, sw: true, se: true };
   } else if (isFrameLikeElement(element)) {
     omitSides = {
       ...omitSides,

@@ -1,5 +1,6 @@
 import {
   DEFAULT_ADAPTIVE_RADIUS,
+  DEFAULT_CODE_BLOCK_RADIUS,
   DEFAULT_PROPORTIONAL_RADIUS,
   invariant,
   LINE_CONFIRM_THRESHOLD,
@@ -264,6 +265,8 @@ export function deconstructRectanguloidElement(
   let radius =
     element.type === "stickynote"
       ? getStickyNoteCornerRadius(element)
+      : element.type === "code"
+      ? DEFAULT_CODE_BLOCK_RADIUS
       : getCornerRadius(Math.min(element.width, element.height), element);
 
   if (radius === 0) {

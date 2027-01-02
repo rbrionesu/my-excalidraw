@@ -58,6 +58,7 @@ import {
   newTextElement,
   type ElementConstructorOpts,
   newStickyNoteElement,
+  newCodeElement,
   normalizeStickyNoteGeometry,
 } from "./newElement";
 import { normalizeStickyNoteStrokeColor } from "./stickyNote";
@@ -90,6 +91,7 @@ import type {
   ElementsMap,
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
+  ExcalidrawCodeElement,
   ExcalidrawElement,
   ExcalidrawFrameElement,
   ExcalidrawFreeDrawElement,
@@ -283,6 +285,7 @@ export type ExcalidrawElementSkeleton =
     } & Partial<ExcalidrawLinearElement>)
   | ValidContainer
   | ValidStickyNote
+  | ({ type: "code" } & ElementConstructorOpts & Partial<ExcalidrawCodeElement>)
   | ValidLinearElement
   | ({
       type: "text";
@@ -418,6 +421,29 @@ const getArrowEndShapePosition = (
   };
 };
 
+const getCodeEndpoint = (
+  arrow: ExcalidrawArrowElement,
+  side: "start" | "end",
+  endpoint: FragmentConstructorOpts,
+  renderEnvironment?: RenderEnvironment,
+) => {
+  const block = newCodeElement({
+    x: 0,
+    y: 0,
+    ...endpoint,
+    type: "code",
+    renderEnvironment,
+  });
+  const position = getArrowEndShapePosition(
+    arrow,
+    side,
+    "code",
+    block.width,
+    block.height,
+  );
+  return { ...block, x: endpoint.x ?? position.x, y: endpoint.y ?? position.y };
+};
+
 const bindLinearElementToElement = (
   linearElement: NonDeleted<ExcalidrawArrowElement>,
   start: ValidLinearElement["start"],
@@ -498,6 +524,11 @@ const bindLinearElementToElement = (
         });
       } else {
         switch (startType) {
+          case "code":
+            startBoundElement =
+              existingElement ??
+              getCodeEndpoint(linearElement, "start", start, renderEnvironment);
+            break;
           case "rectangle":
           case "ellipse":
           case "diamond": {
@@ -592,6 +623,11 @@ const bindLinearElementToElement = (
         });
       } else {
         switch (endType) {
+          case "code":
+            endBoundElement =
+              existingElement ??
+              getCodeEndpoint(linearElement, "end", end, renderEnvironment);
+            break;
           case "rectangle":
           case "ellipse":
           case "diamond": {
@@ -832,6 +868,13 @@ export const convertToExcalidrawElements = (
       }
       case "iframe": {
         excalidrawElement = newIframeElement({ ...element });
+        break;
+      }
+      case "code": {
+        excalidrawElement = newCodeElement({
+          ...element,
+          renderEnvironment: opts?.renderEnvironment,
+        });
         break;
       }
       case "stickynote": {

@@ -92,6 +92,7 @@ export const shouldTestInside = (element: ExcalidrawElement) => {
   }
 
   const isDraggableFromInside =
+    element.type === "code" ||
     (hasBackground(element.type) && !isTransparent(element.backgroundColor)) ||
     hasBoundTextElement(element) ||
     isIframeLikeElement(element) ||
@@ -388,6 +389,7 @@ type BindingCandidate = {
  * background.
  */
 export const isOpaqueForBinding = (element: ExcalidrawElement) =>
+  element.type === "code" ||
   isImageElement(element) ||
   (hasBackground(element.type) && !isTransparent(element.backgroundColor));
 
@@ -656,6 +658,7 @@ export const intersectElementWithLineSegment = (
       );
     case "rectangle":
     case "stickynote":
+    case "code":
     case "image":
     case "iframe":
     case "embeddable":

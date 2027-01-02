@@ -133,6 +133,15 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
   }
 
   if (
+    (element.type === "code" &&
+      ("code" in updates ||
+        "codeTheme" in updates ||
+        "language" in updates ||
+        "fontFamily" in updates ||
+        "fontSize" in updates ||
+        "lineHeight" in updates ||
+        "showLineNumbers" in updates ||
+        "wordWrap" in updates)) ||
     typeof updates.height !== "undefined" ||
     typeof updates.width !== "undefined" ||
     typeof fileId != "undefined" ||
