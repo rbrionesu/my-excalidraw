@@ -132,10 +132,11 @@ export function pointRotateRads<Point extends GlobalPoint | LocalPoint>(
   }
   const [x, y] = point;
   const [cx, cy] = center;
-  return pointFrom(
-    (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle) + cx,
-    (x - cx) * Math.sin(angle) + (y - cy) * Math.cos(angle) + cy,
-  );
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = x - cx;
+  const dy = y - cy;
+  return pointFrom(dx * cos - dy * sin + cx, dx * sin + dy * cos + cy);
 }
 
 /**

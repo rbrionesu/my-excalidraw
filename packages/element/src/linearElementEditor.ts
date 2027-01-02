@@ -2327,17 +2327,46 @@ export class LinearElementEditor {
     return [x1, y1, x2, y2, cx, cy];
   };
 
+  private static absoluteCoordsCache = new WeakMap<
+    ExcalidrawLinearElement,
+    {
+      version: number;
+      versionNonce: number;
+      points: ExcalidrawLinearElement["points"];
+      pointsLength: number;
+      localBounds: readonly [number, number, number, number];
+    }
+  >();
+
   static getElementAbsoluteCoords = (
     element: ExcalidrawLinearElement,
     elementsMap: ElementsMap,
     includeBoundText: boolean = false,
   ): [number, number, number, number, number, number] => {
-    const shape = ShapeCache.generateElementShape(element, null);
+    const cached = LinearElementEditor.absoluteCoordsCache.get(element);
+    let localBounds: readonly [number, number, number, number];
+    if (
+      cached &&
+      cached.version === element.version &&
+      cached.versionNonce === element.versionNonce &&
+      cached.points === element.points &&
+      cached.pointsLength === element.points.length
+    ) {
+      localBounds = cached.localBounds;
+    } else {
+      const shape = ShapeCache.generateElementShape(element, null);
+      const ops = getCurvePathOps(shape[0]);
+      localBounds = getMinMaxXYFromCurvePathOps(ops);
+      LinearElementEditor.absoluteCoordsCache.set(element, {
+        version: element.version,
+        versionNonce: element.versionNonce,
+        points: element.points,
+        pointsLength: element.points.length,
+        localBounds,
+      });
+    }
 
-    // first element is always the curve
-    const ops = getCurvePathOps(shape[0]);
-
-    const [minX, minY, maxX, maxY] = getMinMaxXYFromCurvePathOps(ops);
+    const [minX, minY, maxX, maxY] = localBounds;
     const x1 = minX + element.x;
     const y1 = minY + element.y;
     const x2 = maxX + element.x;

@@ -7,7 +7,6 @@ import {
   isFrameLikeElement,
   isTextElement,
 } from "./typeChecks";
-import { getFrameChildren } from "./frameChildren";
 
 import { isNonDeletedElement } from "./sceneElements";
 
@@ -195,17 +194,47 @@ export const getSelectedElements = (
   }
 
   if (opts?.includeElementsInFrames) {
-    const elementsToInclude: NonDeletedExcalidrawElement[] = [];
-    selectedElements.forEach((element) => {
+    const selectedFrameIds = new Set<string>();
+    for (let i = 0; i < selectedElements.length; i++) {
+      const element = selectedElements[i];
       if (isFrameLikeElement(element)) {
-        getFrameChildren(elements, element.id).forEach(
-          (e) =>
-            !addedElements.has(e.id) &&
-            elementsToInclude.push(e as NonDeletedExcalidrawElement),
-        );
+        selectedFrameIds.add(element.id);
+      }
+    }
+    if (selectedFrameIds.size === 0) {
+      return selectedElements;
+    }
+
+    const childrenByFrame = new Map<string, NonDeletedExcalidrawElement[]>();
+    for (const element of elements.values()) {
+      if (
+        !element.isDeleted &&
+        element.frameId &&
+        selectedFrameIds.has(element.frameId) &&
+        !addedElements.has(element.id)
+      ) {
+        let children = childrenByFrame.get(element.frameId);
+        if (!children) {
+          children = [];
+          childrenByFrame.set(element.frameId, children);
+        }
+        children.push(element as NonDeletedExcalidrawElement);
+      }
+    }
+
+    const elementsToInclude: NonDeletedExcalidrawElement[] = [];
+    for (let i = 0; i < selectedElements.length; i++) {
+      const element = selectedElements[i];
+      if (isFrameLikeElement(element)) {
+        const children = childrenByFrame.get(element.id);
+        if (children) {
+          for (let j = 0; j < children.length; j++) {
+            elementsToInclude.push(children[j]);
+          }
+        }
       }
       elementsToInclude.push(element);
-    });
+    }
 
     return elementsToInclude;
   }

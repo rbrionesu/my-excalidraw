@@ -51,23 +51,6 @@ type SceneStateCallbackRemover = () => void;
 
 type SelectionHash = string & { __brand: "selectionHash" };
 
-const getNonDeletedElements = <T extends ExcalidrawElement>(
-  allElements: readonly T[],
-) => {
-  const elementsMap = new Map() as NonDeletedSceneElementsMap;
-  const elements: NonDeleted<T>[] = [];
-  for (const element of allElements) {
-    if (!element.isDeleted) {
-      elements.push(element as NonDeleted<T>);
-      elementsMap.set(
-        element.id,
-        element as Ordered<NonDeletedExcalidrawElement>,
-      );
-    }
-  }
-  return { elementsMap, elements };
-};
-
 const validateIndicesThrottled = throttle(
   (elements: readonly ExcalidrawElement[]) => {
     if (isDevEnv() || isTestEnv() || window?.DEBUG_FRACTIONAL_INDICES) {
@@ -287,27 +270,51 @@ export class Scene {
     }
 
     this.elements = syncInvalidIndices(_nextElements);
-    // an element replaced by another object (a remote update, a restored
-    // delta) keeps what's cached for it when it's still drawn the same
-    for (const element of this.elements) {
-      const prevElement = this.elementsMap.get(element.id);
+    const prevElementsMap = this.elementsMap;
+    const nextElementsMap = new Map<
+      ExcalidrawElement["id"],
+      OrderedExcalidrawElement
+    >();
+    const nonDeletedElements: NonDeleted<OrderedExcalidrawElement>[] = [];
+    const nonDeletedElementsMap = new Map<
+      ExcalidrawElement["id"],
+      NonDeleted<OrderedExcalidrawElement>
+    >();
+    const nonDeletedFramesLikes: NonDeleted<ExcalidrawFrameLikeElement>[] = [];
+
+    for (let i = 0; i < this.elements.length; i++) {
+      const element = this.elements[i];
+      const prevElement = prevElementsMap.get(element.id);
       if (prevElement && prevElement !== element) {
         ShapeCache.inherit(prevElement, element);
       }
-    }
-    this.elementsMap.clear();
-    this.elements.forEach((element) => {
-      if (isFrameLikeElement(element)) {
+      nextElementsMap.set(element.id, element);
+      const isFrameLike = isFrameLikeElement(element);
+      if (isFrameLike) {
         nextFrameLikes.push(element);
       }
-      this.elementsMap.set(element.id, element);
-    });
-    const nonDeletedElements = getNonDeletedElements(this.elements);
-    this.nonDeletedElements = nonDeletedElements.elements;
-    this.nonDeletedElementsMap = nonDeletedElements.elementsMap;
+      if (!element.isDeleted) {
+        nonDeletedElements.push(
+          element as NonDeleted<OrderedExcalidrawElement>,
+        );
+        nonDeletedElementsMap.set(
+          element.id,
+          element as NonDeleted<OrderedExcalidrawElement>,
+        );
+        if (isFrameLike) {
+          nonDeletedFramesLikes.push(
+            element as NonDeleted<ExcalidrawFrameLikeElement>,
+          );
+        }
+      }
+    }
+
+    this.elementsMap = nextElementsMap;
+    this.nonDeletedElements = nonDeletedElements;
+    this.nonDeletedElementsMap = nonDeletedElementsMap;
 
     this.frames = nextFrameLikes;
-    this.nonDeletedFramesLikes = getNonDeletedElements(this.frames).elements;
+    this.nonDeletedFramesLikes = nonDeletedFramesLikes;
 
     this.triggerUpdate();
   }

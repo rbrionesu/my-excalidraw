@@ -5,17 +5,9 @@ import {
   pointCenter,
   pointDistance,
   pointFrom,
-  pointFromVector,
   pointRotateRads,
 } from "./point";
 import { PRECISION } from "./utils";
-import {
-  vectorAdd,
-  vectorCross,
-  vectorFromPoint,
-  vectorScale,
-  vectorSubtract,
-} from "./vector";
 
 import type { GlobalPoint, LineSegment, LocalPoint, Radians } from "./types";
 
@@ -73,30 +65,30 @@ export const segmentsIntersectAt = <Point extends GlobalPoint | LocalPoint>(
   a: Readonly<LineSegment<Point>>,
   b: Readonly<LineSegment<Point>>,
 ): Point | null => {
-  const a0 = vectorFromPoint(a[0]);
-  const a1 = vectorFromPoint(a[1]);
-  const b0 = vectorFromPoint(b[0]);
-  const b1 = vectorFromPoint(b[1]);
-  const r = vectorSubtract(a1, a0);
-  const s = vectorSubtract(b1, b0);
-  const denominator = vectorCross(r, s);
+  const a0x = a[0][0];
+  const a0y = a[0][1];
+  const rx = a[1][0] - a0x;
+  const ry = a[1][1] - a0y;
+  const b0x = b[0][0];
+  const b0y = b[0][1];
+  const sx = b[1][0] - b0x;
+  const sy = b[1][1] - b0y;
+  const denominator = rx * sy - ry * sx;
 
   if (denominator === 0) {
     return null;
   }
 
-  const i = vectorSubtract(vectorFromPoint(b[0]), vectorFromPoint(a[0]));
-  const u = vectorCross(i, r) / denominator;
-  const t = vectorCross(i, s) / denominator;
-
-  if (u === 0) {
+  const ix = b0x - a0x;
+  const iy = b0y - a0y;
+  const u = (ix * ry - iy * rx) / denominator;
+  if (u <= 0 || u >= 1) {
     return null;
   }
 
-  const p = vectorAdd(a0, vectorScale(r, t));
-
-  if (t >= 0 && t < 1 && u >= 0 && u < 1) {
-    return pointFromVector<Point>(p);
+  const t = (ix * sy - iy * sx) / denominator;
+  if (t >= 0 && t < 1) {
+    return pointFrom<Point>(a0x + rx * t, a0y + ry * t);
   }
 
   return null;

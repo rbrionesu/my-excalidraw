@@ -82,6 +82,15 @@ export function isElementIntersectingFrame(
   frame: ExcalidrawFrameLikeElement,
   elementsMap: ElementsMap,
 ) {
+  if (
+    !doBoundsIntersect(
+      getElementBounds(element, elementsMap),
+      getElementBounds(frame, elementsMap),
+    )
+  ) {
+    return false;
+  }
+
   const frameLineSegments = getElementLineSegments(frame, elementsMap);
 
   const elementLineSegments = getElementLineSegments(element, elementsMap);
@@ -160,8 +169,10 @@ export const elementsAreInFrameBounds = (
     elementsMap,
   );
 
-  const [elementX1, elementY1, elementX2, elementY2] =
-    getCommonBounds(elements);
+  const [elementX1, elementY1, elementX2, elementY2] = getCommonBounds(
+    elements,
+    elementsMap,
+  );
 
   return (
     frameX1 <= elementX1 &&

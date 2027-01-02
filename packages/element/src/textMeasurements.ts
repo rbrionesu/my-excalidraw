@@ -144,28 +144,25 @@ export interface TextMetricsProvider {
 
 class CanvasTextMetricsProvider implements TextMetricsProvider {
   private canvas: HTMLCanvasElement;
+  private context: CanvasRenderingContext2D | null = null;
+  private lastFont: string | null = null;
 
   constructor(env: RenderEnvironment) {
     this.canvas = getRenderEnvironment(env).createCanvas();
   }
 
-  /**
-   * We need to use the advance width as that's the closest thing to the browser wrapping algo, hence using it for:
-   * - text wrapping
-   * - wysiwyg editor (+padding)
-   *
-   * > The advance width is the distance between the glyph's initial pen position and the next glyph's initial pen position.
-   */
   public getLineWidth(text: string, fontString: FontString): number {
-    const context = this.canvas.getContext("2d")!;
-    context.font = fontString;
-    context.textRendering = TEXT_RENDERING;
-    const metrics = context.measureText(text);
+    if (!this.context) {
+      this.context = this.canvas.getContext("2d")!;
+      this.context.textRendering = TEXT_RENDERING;
+    }
+    if (this.lastFont !== fontString) {
+      this.context.font = fontString;
+      this.lastFont = fontString;
+    }
+    const metrics = this.context.measureText(text);
     const advanceWidth = metrics.width;
 
-    // since in test env the canvas measureText algo
-    // doesn't measure text and instead just returns number of
-    // characters hence we assume that each letteris 10px
     if (isTestEnv()) {
       return advanceWidth * 10;
     }
@@ -223,12 +220,9 @@ export const getTextHeight = (
 };
 
 export const charWidth = (() => {
-  // one env's metrics at a time: two realms measure the same font string
-  // differently, so a different env drops the cache rather than mixing them.
-  // Held weakly -- an editor's env closes over its owner window, and a strong
-  // ref here would pin a closed popout's realm for the life of the process.
   let cachedEnv: WeakRef<RenderEnvironment> | undefined;
   let cachedCharWidth: { [key: FontString]: Array<number> } = {};
+  let cachedExtremes: { [key: FontString]: { min: number; max: number } } = {};
 
   const isCachedEnv = (resolvedEnv: RenderEnvironment) =>
     cachedEnv?.deref() === resolvedEnv;
@@ -238,6 +232,7 @@ export const charWidth = (() => {
     if (!isCachedEnv(resolvedEnv)) {
       cachedEnv = new WeakRef(resolvedEnv);
       cachedCharWidth = {};
+      cachedExtremes = {};
     }
   };
 
@@ -248,46 +243,55 @@ export const charWidth = (() => {
   ) => {
     selectEnv(env);
     const unicode = char.charCodeAt(0);
-    if (!cachedCharWidth[font]) {
-      cachedCharWidth[font] = [];
+    let widths = cachedCharWidth[font];
+    if (!widths) {
+      widths = [];
+      cachedCharWidth[font] = widths;
     }
-    if (cachedCharWidth[font][unicode] === undefined) {
-      cachedCharWidth[font][unicode] = getLineWidth(char, font, env);
+    let width = widths[unicode];
+    if (width === undefined) {
+      width = getLineWidth(char, font, env);
+      widths[unicode] = width;
+      const ext = cachedExtremes[font];
+      if (!ext) {
+        cachedExtremes[font] = { min: width, max: width };
+      } else {
+        if (width < ext.min) {
+          ext.min = width;
+        }
+        if (width > ext.max) {
+          ext.max = width;
+        }
+      }
     }
-    return cachedCharWidth[font][unicode];
+    return width;
   };
 
   const getCache = (font: FontString, env?: RenderEnvironment) =>
     isCachedEnv(getRenderEnvironment(env)) ? cachedCharWidth[font] : undefined;
 
-  // dropped rather than emptied, so that the approximation helpers fall back
-  // to measuring instead of reducing over an empty array
+  const getExtremes = (font: FontString, env?: RenderEnvironment) =>
+    isCachedEnv(getRenderEnvironment(env)) ? cachedExtremes[font] : undefined;
+
   const clearCache = (font: FontString) => {
     delete cachedCharWidth[font];
+    delete cachedExtremes[font];
   };
 
   return {
     calculate,
     getCache,
+    getExtremes,
     clearCache,
   };
 })();
 
 export const getMinCharWidth = (font: FontString, env?: RenderEnvironment) => {
-  const cache = charWidth.getCache(font, env);
-  if (!cache) {
-    return 0;
-  }
-  const cacheWithOutEmpty = cache.filter((val) => val !== undefined);
-
-  return Math.min(...cacheWithOutEmpty);
+  const extremes = charWidth.getExtremes(font, env);
+  return extremes ? extremes.min : 0;
 };
 
 export const getMaxCharWidth = (font: FontString, env?: RenderEnvironment) => {
-  const cache = charWidth.getCache(font, env);
-  if (!cache) {
-    return 0;
-  }
-  const cacheWithOutEmpty = cache.filter((val) => val !== undefined);
-  return Math.max(...cacheWithOutEmpty);
+  const extremes = charWidth.getExtremes(font, env);
+  return extremes ? extremes.max : 0;
 };

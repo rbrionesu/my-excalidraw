@@ -179,23 +179,43 @@ export class ElementBounds {
     element: ExcalidrawElement,
     elementsMap: ElementsMap,
   ): Bounds {
-    let bounds: Bounds;
-
     const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
       element,
       elementsMap,
     );
-    if (isFreeDrawElement(element)) {
-      const [minX, minY, maxX, maxY] = getBoundsFromPoints(
-        element.points.map(([x, y]) =>
-          pointRotateRads(
-            pointFrom(x, y),
-            pointFrom(cx - element.x, cy - element.y),
-            element.angle,
-          ),
-        ),
-      );
+    const angle = element.angle;
 
+    if (isFreeDrawElement(element)) {
+      if (angle === 0) {
+        return [x1, y1, x2, y2];
+      }
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const localCx = cx - element.x;
+      const localCy = cy - element.y;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < element.points.length; i++) {
+        const pt = element.points[i];
+        const dx = pt[0] - localCx;
+        const dy = pt[1] - localCy;
+        const rx = dx * cos - dy * sin + localCx;
+        const ry = dx * sin + dy * cos + localCy;
+        if (rx < minX) {
+          minX = rx;
+        }
+        if (ry < minY) {
+          minY = ry;
+        }
+        if (rx > maxX) {
+          maxX = rx;
+        }
+        if (ry > maxY) {
+          maxY = ry;
+        }
+      }
       return [
         minX + element.x,
         minY + element.y,
@@ -203,70 +223,56 @@ export class ElementBounds {
         maxY + element.y,
       ];
     } else if (isLinearElement(element)) {
-      bounds = getLinearElementRotatedBounds(element, cx, cy, elementsMap);
+      if (angle === 0) {
+        const boundTextElement = getBoundTextElement(element, elementsMap);
+        if (!boundTextElement) {
+          return [x1, y1, x2, y2];
+        }
+        const coordsWithBoundText =
+          LinearElementEditor.getMinMaxXYWithBoundText(
+            element,
+            elementsMap,
+            [x1, y1, x2, y2],
+            boundTextElement,
+          );
+        return [
+          coordsWithBoundText[0],
+          coordsWithBoundText[1],
+          coordsWithBoundText[2],
+          coordsWithBoundText[3],
+        ];
+      }
+      return getLinearElementRotatedBounds(element, cx, cy, elementsMap);
+    } else if (angle === 0) {
+      return [x1, y1, x2, y2];
     } else if (element.type === "diamond") {
-      const [x11, y11] = pointRotateRads(
-        pointFrom(cx, y1),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const [x12, y12] = pointRotateRads(
-        pointFrom(cx, y2),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const [x22, y22] = pointRotateRads(
-        pointFrom(x1, cy),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const [x21, y21] = pointRotateRads(
-        pointFrom(x2, cy),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const minX = Math.min(x11, x12, x22, x21);
-      const minY = Math.min(y11, y12, y22, y21);
-      const maxX = Math.max(x11, x12, x22, x21);
-      const maxY = Math.max(y11, y12, y22, y21);
-      bounds = [minX, minY, maxX, maxY];
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const hx = Math.abs(x2 - x1) / 2;
+      const hy = Math.abs(y2 - y1) / 2;
+      const absCos = Math.abs(cos);
+      const absSin = Math.abs(sin);
+      const dx = Math.max(hx * absCos, hy * absSin);
+      const dy = Math.max(hx * absSin, hy * absCos);
+      return [cx - dx, cy - dy, cx + dx, cy + dy];
     } else if (element.type === "ellipse") {
       const w = (x2 - x1) / 2;
       const h = (y2 - y1) / 2;
-      const cos = Math.cos(element.angle);
-      const sin = Math.sin(element.angle);
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
       const ww = Math.hypot(w * cos, h * sin);
       const hh = Math.hypot(h * cos, w * sin);
-      bounds = [cx - ww, cy - hh, cx + ww, cy + hh];
-    } else {
-      const [x11, y11] = pointRotateRads(
-        pointFrom(x1, y1),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const [x12, y12] = pointRotateRads(
-        pointFrom(x1, y2),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const [x22, y22] = pointRotateRads(
-        pointFrom(x2, y2),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const [x21, y21] = pointRotateRads(
-        pointFrom(x2, y1),
-        pointFrom(cx, cy),
-        element.angle,
-      );
-      const minX = Math.min(x11, x12, x22, x21);
-      const minY = Math.min(y11, y12, y22, y21);
-      const maxX = Math.max(x11, x12, x22, x21);
-      const maxY = Math.max(y11, y12, y22, y21);
-      bounds = [minX, minY, maxX, maxY];
+      return [cx - ww, cy - hh, cx + ww, cy + hh];
     }
-
-    return bounds;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const hx = Math.abs(x2 - x1) / 2;
+    const hy = Math.abs(y2 - y1) / 2;
+    const absCos = Math.abs(cos);
+    const absSin = Math.abs(sin);
+    const dx = hx * absCos + hy * absSin;
+    const dy = hx * absSin + hy * absCos;
+    return [cx - dx, cy - dy, cx + dx, cy + dy];
   }
 }
 
@@ -766,10 +772,41 @@ export const getBoundsFromPoints = <P extends GlobalPoint | LocalPoint>(
   return [minX - padding, minY - padding, maxX + padding, maxY + padding];
 };
 
+const freedrawAbsoluteCoordsCache = new WeakMap<
+  ExcalidrawFreeDrawElement,
+  {
+    version: number;
+    versionNonce: number;
+    points: ExcalidrawFreeDrawElement["points"];
+    pointsLength: number;
+    localBounds: Bounds;
+  }
+>();
+
 const getFreeDrawElementAbsoluteCoords = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number, number, number, number, number] => {
-  const [minX, minY, maxX, maxY] = getBoundsFromPoints(element.points);
+  const cached = freedrawAbsoluteCoordsCache.get(element);
+  let localBounds: Bounds;
+  if (
+    cached &&
+    cached.version === element.version &&
+    cached.versionNonce === element.versionNonce &&
+    cached.points === element.points &&
+    cached.pointsLength === element.points.length
+  ) {
+    localBounds = cached.localBounds;
+  } else {
+    localBounds = getBoundsFromPoints(element.points);
+    freedrawAbsoluteCoordsCache.set(element, {
+      version: element.version,
+      versionNonce: element.versionNonce,
+      points: element.points,
+      pointsLength: element.points.length,
+      localBounds,
+    });
+  }
+  const [minX, minY, maxX, maxY] = localBounds;
   const x1 = minX + element.x;
   const y1 = minY + element.y;
   const x2 = maxX + element.x;
@@ -1509,43 +1546,41 @@ export const aabbForElement = (
     ] as Bounds;
   }
 
-  const bbox = {
-    minX: element.x,
-    minY: element.y,
-    maxX: element.x + element.width,
-    maxY: element.y + element.height,
-    midX: element.x + element.width / 2,
-    midY: element.y + element.height / 2,
-  };
+  let bounds: Bounds;
+  if (element.angle === 0) {
+    const minX = element.width >= 0 ? element.x : element.x + element.width;
+    const maxX = element.width >= 0 ? element.x + element.width : element.x;
+    const minY = element.height >= 0 ? element.y : element.y + element.height;
+    const maxY = element.height >= 0 ? element.y + element.height : element.y;
+    bounds = [minX, minY, maxX, maxY] as Bounds;
+  } else {
+    const minX = element.x;
+    const minY = element.y;
+    const maxX = element.x + element.width;
+    const maxY = element.y + element.height;
+    const [cx, cy] = elementCenterPoint(element, elementsMap);
+    const cos = Math.cos(element.angle);
+    const sin = Math.sin(element.angle);
+    const dx1 = minX - cx;
+    const dy1 = minY - cy;
+    const dx2 = maxX - cx;
+    const dy2 = maxY - cy;
+    const tlX = dx1 * cos - dy1 * sin + cx;
+    const tlY = dx1 * sin + dy1 * cos + cy;
+    const trX = dx2 * cos - dy1 * sin + cx;
+    const trY = dx2 * sin + dy1 * cos + cy;
+    const brX = dx2 * cos - dy2 * sin + cx;
+    const brY = dx2 * sin + dy2 * cos + cy;
+    const blX = dx1 * cos - dy2 * sin + cx;
+    const blY = dx1 * sin + dy2 * cos + cy;
 
-  const center = elementCenterPoint(element, elementsMap);
-  const [topLeftX, topLeftY] = pointRotateRads(
-    pointFrom(bbox.minX, bbox.minY),
-    center,
-    element.angle,
-  );
-  const [topRightX, topRightY] = pointRotateRads(
-    pointFrom(bbox.maxX, bbox.minY),
-    center,
-    element.angle,
-  );
-  const [bottomRightX, bottomRightY] = pointRotateRads(
-    pointFrom(bbox.maxX, bbox.maxY),
-    center,
-    element.angle,
-  );
-  const [bottomLeftX, bottomLeftY] = pointRotateRads(
-    pointFrom(bbox.minX, bbox.maxY),
-    center,
-    element.angle,
-  );
-
-  const bounds = [
-    Math.min(topLeftX, topRightX, bottomRightX, bottomLeftX),
-    Math.min(topLeftY, topRightY, bottomRightY, bottomLeftY),
-    Math.max(topLeftX, topRightX, bottomRightX, bottomLeftX),
-    Math.max(topLeftY, topRightY, bottomRightY, bottomLeftY),
-  ] as Bounds;
+    bounds = [
+      Math.min(tlX, trX, brX, blX),
+      Math.min(tlY, trY, brY, blY),
+      Math.max(tlX, trX, brX, blX),
+      Math.max(tlY, trY, brY, blY),
+    ] as Bounds;
+  }
 
   if (offset) {
     const [topOffset, rightOffset, downOffset, leftOffset] = offset;
@@ -1592,12 +1627,10 @@ export const doBoundsIntersect = (
 };
 
 export const boundsContainBounds = (outerBounds: Bounds, innerBounds: Bounds) =>
-  [
-    pointFrom<GlobalPoint>(innerBounds[0], innerBounds[1]),
-    pointFrom<GlobalPoint>(innerBounds[0], innerBounds[3]),
-    pointFrom<GlobalPoint>(innerBounds[2], innerBounds[1]),
-    pointFrom<GlobalPoint>(innerBounds[2], innerBounds[3]),
-  ].every((point) => pointInsideBoundsInclusive(point, outerBounds));
+  innerBounds[0] >= outerBounds[0] &&
+  innerBounds[2] <= outerBounds[2] &&
+  innerBounds[1] >= outerBounds[1] &&
+  innerBounds[3] <= outerBounds[3];
 
 /**
  * High level helper to get elements overlapping a bounding box.
@@ -1709,8 +1742,28 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
       ] as Bounds;
     }
 
-    // Clip element bounds by its containing frame (if any), since only the
-    // visible (frame-clipped) portion of the element is relevant for selection.
+    const preCommonMinX = labelAABB
+      ? Math.min(labelAABB[0], elementAABB[0])
+      : elementAABB[0];
+    const preCommonMinY = labelAABB
+      ? Math.min(labelAABB[1], elementAABB[1])
+      : elementAABB[1];
+    const preCommonMaxX = labelAABB
+      ? Math.max(labelAABB[2], elementAABB[2])
+      : elementAABB[2];
+    const preCommonMaxY = labelAABB
+      ? Math.max(labelAABB[3], elementAABB[3])
+      : elementAABB[3];
+
+    if (
+      preCommonMaxX < selectionX1 ||
+      preCommonMinX > selectionX2 ||
+      preCommonMaxY < selectionY1 ||
+      preCommonMinY > selectionY2
+    ) {
+      continue;
+    }
+
     const associatedFrame = getContainingFrame(element, elementsMap);
     if (
       associatedFrame &&

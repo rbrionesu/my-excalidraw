@@ -91,35 +91,43 @@ export const selectGroupsFromGivenElements = (
     "selectedGroupIds" | "selectedElementIds" | "editingGroupId"
   >,
 ) => {
-  let nextAppState: Pick<
-    ElementsState,
-    "selectedGroupIds" | "selectedElementIds" | "editingGroupId"
-  > = {
-    ...appState,
-    selectedGroupIds: {},
-  };
+  const groupCounts = new Map<GroupId, number>();
+  for (let i = 0; i < elements.length; i++) {
+    const groupIds = elements[i].groupIds;
+    for (let j = 0; j < groupIds.length; j++) {
+      const gid = groupIds[j];
+      groupCounts.set(gid, (groupCounts.get(gid) ?? 0) + 1);
+    }
+  }
 
-  for (const element of elements) {
-    let groupIds = element.groupIds;
-    if (appState.editingGroupId) {
-      const indexOfEditingGroup = groupIds.indexOf(appState.editingGroupId);
+  const selectedGroupIds: Record<string, boolean> = {};
+  let editingGroupId = appState.editingGroupId;
+
+  for (let i = 0; i < elements.length; i++) {
+    let groupIds = elements[i].groupIds;
+    if (editingGroupId) {
+      const indexOfEditingGroup = groupIds.indexOf(editingGroupId);
       if (indexOfEditingGroup > -1) {
         groupIds = groupIds.slice(0, indexOfEditingGroup);
       }
     }
     if (groupIds.length > 0) {
       const groupId = groupIds[groupIds.length - 1];
-      if (nextAppState.selectedGroupIds[groupId] === true) {
+      if (selectedGroupIds[groupId] === true) {
         continue;
       }
-      nextAppState = {
-        ...nextAppState,
-        ...selectGroup(groupId, nextAppState, elements),
-      };
+      if ((groupCounts.get(groupId) ?? 0) < 2) {
+        if (selectedGroupIds[groupId] || editingGroupId === groupId) {
+          selectedGroupIds[groupId] = false;
+          editingGroupId = null;
+        }
+      } else {
+        selectedGroupIds[groupId] = true;
+      }
     }
   }
 
-  return nextAppState.selectedGroupIds;
+  return selectedGroupIds;
 };
 
 export const editGroupForSelectedElement = <
@@ -200,14 +208,17 @@ export const getMaximumGroups = <
         ? element.id
         : element.groupIds[element.groupIds.length - 1];
 
-    const currentGroupMembers = groups.get(groupId) || [];
+    let currentGroupMembers = groups.get(groupId);
+    if (!currentGroupMembers) {
+      currentGroupMembers = [];
+      groups.set(groupId, currentGroupMembers);
+    }
 
-    // Include bound text if present when grouping
     const boundTextElement = getBoundTextElement(element, elementsMap);
     if (boundTextElement) {
       currentGroupMembers.push(boundTextElement as T);
     }
-    groups.set(groupId, [...currentGroupMembers, element]);
+    currentGroupMembers.push(element);
   });
 
   return Array.from(groups.values());
@@ -312,15 +323,16 @@ export const getSelectedElementsByGroup = (
           : `${element.groupIds[keyIndex]}_group`;
     }
 
-    const currentBucketMembers = buckets.get(bucketKey) ?? [];
+    let currentBucketMembers = buckets.get(bucketKey);
+    if (!currentBucketMembers) {
+      currentBucketMembers = [];
+      buckets.set(bucketKey, currentBucketMembers);
+    }
     const boundTextElement = getBoundTextElement(element, elementsMap);
-
-    // preserve boundtext after container ordering
-    buckets.set(bucketKey, [
-      ...currentBucketMembers,
-      element,
-      ...(boundTextElement ? [boundTextElement] : []),
-    ]);
+    currentBucketMembers.push(element);
+    if (boundTextElement) {
+      currentBucketMembers.push(boundTextElement);
+    }
   });
   return [...buckets.values()];
 };

@@ -32,7 +32,6 @@ import { ellipseArcIncludesAngle } from "./ellipseArc";
 import {
   doBoundsIntersect,
   elementCenterPoint,
-  getCenterForBounds,
   getCubicBezierCurveBound,
   getDiamondPoints,
   getElementBounds,
@@ -238,15 +237,24 @@ const isPointInRotatedBounds = (
   angle: Radians,
   tolerance = 0,
 ) => {
-  const adjustedPoint =
-    angle === 0
-      ? point
-      : pointRotateRads(point, getCenterForBounds(bounds), -angle as Radians);
+  let px = point[0];
+  let py = point[1];
+  if (angle !== 0) {
+    const cx = (bounds[0] + bounds[2]) / 2;
+    const cy = (bounds[1] + bounds[3]) / 2;
+    const cos = Math.cos(-angle);
+    const sin = Math.sin(-angle);
+    const dx = px - cx;
+    const dy = py - cy;
+    px = dx * cos - dy * sin + cx;
+    py = dx * sin + dy * cos + cy;
+  }
 
-  return isPointWithinBounds(
-    pointFrom(bounds[0] - tolerance, bounds[1] - tolerance),
-    adjustedPoint,
-    pointFrom(bounds[2] + tolerance, bounds[3] + tolerance),
+  return (
+    px >= bounds[0] - tolerance &&
+    px <= bounds[2] + tolerance &&
+    py >= bounds[1] - tolerance &&
+    py <= bounds[3] + tolerance
   );
 };
 
@@ -1058,8 +1066,74 @@ export const isPointInElement = (
 
   const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
 
-  if (!isPointWithinBounds(pointFrom(x1, y1), point, pointFrom(x2, y2))) {
+  if (point[0] < x1 || point[0] > x2 || point[1] < y1 || point[1] > y2) {
     return false;
+  }
+
+  if (element.type === "ellipse") {
+    const hw = element.width / 2;
+    const hh = element.height / 2;
+    if (hw === 0 || hh === 0) {
+      return false;
+    }
+    const cx = element.x + hw;
+    const cy = element.y + hh;
+    let dx = point[0] - cx;
+    let dy = point[1] - cy;
+    if (element.angle !== 0) {
+      const cos = Math.cos(-element.angle);
+      const sin = Math.sin(-element.angle);
+      const rx = dx * cos - dy * sin;
+      dy = dx * sin + dy * cos;
+      dx = rx;
+    }
+    const nx = dx / hw;
+    const ny = dy / hh;
+    return nx * nx + ny * ny < 1;
+  }
+
+  if (element.type === "diamond" && !element.roundness) {
+    const hw = Math.abs(element.width) / 2;
+    const hh = Math.abs(element.height) / 2;
+    if (hw === 0 || hh === 0) {
+      return false;
+    }
+    const cx = element.x + element.width / 2;
+    const cy = element.y + element.height / 2;
+    let dx = point[0] - cx;
+    let dy = point[1] - cy;
+    if (element.angle !== 0) {
+      const cos = Math.cos(-element.angle);
+      const sin = Math.sin(-element.angle);
+      const rx = dx * cos - dy * sin;
+      dy = dx * sin + dy * cos;
+      dx = rx;
+    }
+    return Math.abs(dx) / hw + Math.abs(dy) / hh < 1;
+  }
+
+  if (
+    !element.roundness &&
+    !isLinearElement(element) &&
+    element.type !== "diamond"
+  ) {
+    const hw = Math.abs(element.width) / 2;
+    const hh = Math.abs(element.height) / 2;
+    if (hw === 0 || hh === 0) {
+      return false;
+    }
+    const cx = element.x + element.width / 2;
+    const cy = element.y + element.height / 2;
+    let dx = point[0] - cx;
+    let dy = point[1] - cy;
+    if (element.angle !== 0) {
+      const cos = Math.cos(-element.angle);
+      const sin = Math.sin(-element.angle);
+      const rx = dx * cos - dy * sin;
+      dy = dx * sin + dy * cos;
+      dx = rx;
+    }
+    return Math.abs(dx) < hw && Math.abs(dy) < hh;
   }
 
   const center = pointFrom<GlobalPoint>((x1 + x2) / 2, (y1 + y2) / 2);
