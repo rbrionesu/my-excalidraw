@@ -337,7 +337,7 @@ const generateElementCanvas = (
     element.type !== "text" &&
     element.type !== "image" &&
     element.type !== "stickynote" &&
-    element.type !== "freedraw";
+    (element.type !== "freedraw" || element.backgroundColor !== "transparent");
   const rc = needsRoughCanvas
     ? rough.canvas(canvas)
     : (null as unknown as RoughCanvas);
