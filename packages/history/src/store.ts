@@ -482,7 +482,11 @@ export class StoreDelta {
     nextSnapshot: StoreSnapshot,
   ) {
     const elementsDelta = nextSnapshot.metadata.didElementsChange
-      ? ElementsDelta.calculate(prevSnapshot.elements, nextSnapshot.elements)
+      ? ElementsDelta.calculate(
+          prevSnapshot.elements,
+          nextSnapshot.elements,
+          nextSnapshot.getChangedElementIds(prevSnapshot),
+        )
       : ElementsDelta.empty();
 
     const appStateDelta = nextSnapshot.metadata.didAppStateChange

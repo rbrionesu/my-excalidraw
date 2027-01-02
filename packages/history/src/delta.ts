@@ -740,6 +740,7 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
   public static calculate<T extends OrderedExcalidrawElement>(
     prevElements: Map<string, T>,
     nextElements: Map<string, T>,
+    changedElementIds?: readonly string[],
   ): ElementsDelta {
     if (prevElements === nextElements) {
       return ElementsDelta.empty();
@@ -749,64 +750,56 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
     const removed: Record<string, Delta<ElementPartial>> = {};
     const updated: Record<string, Delta<ElementPartial>> = {};
 
-    // this might be needed only in same edge cases, like during collab, when `isDeleted` elements get removed or when we (un)intentionally remove the elements
-    for (const prevElement of prevElements.values()) {
-      const nextElement = nextElements.get(prevElement.id);
-
-      if (!nextElement) {
+    const processPair = (
+      id: string,
+      prevElement: T | undefined,
+      nextElement: T | undefined,
+    ) => {
+      if (prevElement && !nextElement) {
         const deleted = { ...prevElement } as ElementPartial;
-
         const inserted = {
           isDeleted: true,
           version: prevElement.version + 1,
           versionNonce: randomInteger(),
         } as ElementPartial;
-
         const delta = Delta.create(
           deleted,
           inserted,
           ElementsDelta.stripIrrelevantProps,
         );
-
         if (!prevElement.isDeleted) {
-          removed[prevElement.id] = delta;
+          removed[id] = delta;
         } else {
-          updated[prevElement.id] = delta;
+          updated[id] = delta;
         }
+        return;
       }
-    }
 
-    for (const nextElement of nextElements.values()) {
-      const prevElement = prevElements.get(nextElement.id);
-
-      if (!prevElement) {
+      if (!prevElement && nextElement) {
         const deleted = {
           isDeleted: true,
           version: nextElement.version - 1,
           versionNonce: randomInteger(),
         } as ElementPartial;
-
-        const inserted = {
-          ...nextElement,
-        } as ElementPartial;
-
+        const inserted = { ...nextElement } as ElementPartial;
         const delta = Delta.create(
           deleted,
           inserted,
           ElementsDelta.stripIrrelevantProps,
         );
-
-        // ignore updates which would "delete" already deleted element
         if (!nextElement.isDeleted) {
-          added[nextElement.id] = delta;
+          added[id] = delta;
         } else {
-          updated[nextElement.id] = delta;
+          updated[id] = delta;
         }
-
-        continue;
+        return;
       }
 
-      if (prevElement.versionNonce !== nextElement.versionNonce) {
+      if (
+        prevElement &&
+        nextElement &&
+        prevElement.versionNonce !== nextElement.versionNonce
+      ) {
         const delta = Delta.calculate<ElementPartial>(
           prevElement,
           nextElement,
@@ -815,23 +808,42 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
         );
 
         if (
-          // making sure we don't get here some non-boolean values (i.e. undefined, null, etc.)
           typeof prevElement.isDeleted === "boolean" &&
           typeof nextElement.isDeleted === "boolean" &&
           prevElement.isDeleted !== nextElement.isDeleted
         ) {
-          // notice that other props could have been updated as well
           if (prevElement.isDeleted && !nextElement.isDeleted) {
-            added[nextElement.id] = delta;
+            added[id] = delta;
           } else {
-            removed[nextElement.id] = delta;
+            removed[id] = delta;
           }
-
-          continue;
+          return;
         }
 
-        updated[nextElement.id] = delta;
+        updated[id] = delta;
       }
+    };
+
+    if (changedElementIds) {
+      for (let i = 0; i < changedElementIds.length; i++) {
+        const id = changedElementIds[i];
+        processPair(id, prevElements.get(id), nextElements.get(id));
+      }
+      return ElementsDelta.create(added, removed, updated);
+    }
+
+    for (const prevElement of prevElements.values()) {
+      if (!nextElements.has(prevElement.id)) {
+        processPair(prevElement.id, prevElement, undefined);
+      }
+    }
+
+    for (const nextElement of nextElements.values()) {
+      processPair(
+        nextElement.id,
+        prevElements.get(nextElement.id),
+        nextElement,
+      );
     }
 
     return ElementsDelta.create(added, removed, updated);
