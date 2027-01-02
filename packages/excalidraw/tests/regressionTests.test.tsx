@@ -419,7 +419,7 @@ describe("regression tests", () => {
   it("updates fontSize & fontFamily appState", () => {
     UI.clickTool("text");
     expect(h.state.currentItemFontFamily).toEqual(FONT_FAMILY.Excalifont);
-    fireEvent.click(screen.getByTitle(/code/i));
+    fireEvent.click(screen.getByTitle("Code"));
     expect(h.state.currentItemFontFamily).toEqual(FONT_FAMILY["Comic Shanns"]);
   });
 

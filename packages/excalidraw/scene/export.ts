@@ -17,6 +17,7 @@ import {
 } from "@excalidraw/common";
 
 import {
+  ensureCodeLanguagesLoaded,
   getCommonBounds,
   getElementAbsoluteCoords,
   Scene,
@@ -627,6 +628,7 @@ const configExportDimension = async ({
   // but types alone don't protect JS consumers passing raw scene data.
   // These are also what SVG export embeds (`embedScene`).
   const elements = preview?.elements ?? restoreExportElements(data.elements);
+  await ensureCodeLanguagesLoaded(elements);
 
   // initialize defaults
   // ---------------------------------------------------------------------------

@@ -57,7 +57,7 @@ const executeHistoryAction = (
     );
 
     return {
-      appState: nextAppState,
+      appState: { ...nextAppState, editingCodeElement: null },
       elements: nextElements,
       captureUpdate: CaptureUpdateAction.NEVER,
     };

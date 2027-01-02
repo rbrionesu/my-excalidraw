@@ -1,0 +1,60 @@
+.excalidraw .CodeWysiwyg {
+  position: absolute;
+  z-index: var(--zIndex-wysiwyg);
+  pointer-events: none;
+  text-align: left;
+
+  &__body {
+    position: absolute;
+    inset: 0 1px 1px;
+    overflow: hidden;
+    font-variant-ligatures: none;
+    pointer-events: auto;
+    cursor: text;
+  }
+
+  &__numbers {
+    position: absolute;
+    box-sizing: border-box;
+    text-align: right;
+    user-select: none;
+  }
+
+  &__content {
+    position: absolute;
+    font: inherit;
+    font-variant-ligatures: none;
+  }
+
+  pre,
+  textarea {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    font-variant-ligatures: none;
+    letter-spacing: normal;
+    text-align: left;
+    white-space: inherit;
+    overflow-wrap: inherit;
+    tab-size: inherit;
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    resize: none;
+  }
+
+  textarea {
+    color: transparent;
+    user-select: text;
+    &::selection {
+      color: transparent;
+      background: rgba(120, 115, 255, 0.3);
+    }
+  }
+}

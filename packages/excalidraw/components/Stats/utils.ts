@@ -52,6 +52,12 @@ export const isPropertyEditable = (
   element: ExcalidrawElement,
   property: keyof ExcalidrawElement,
 ) => {
+  if (
+    element.type === "code" &&
+    (property === "height" || property === "width")
+  ) {
+    return false;
+  }
   if (property === "angle" && isFrameLikeElement(element)) {
     return false;
   }

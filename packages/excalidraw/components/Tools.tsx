@@ -29,6 +29,7 @@ import {
   handIcon,
   frameToolIcon,
   EmbedIcon,
+  codeToolIcon,
   stickyNoteToolIcon,
 } from "./icons";
 
@@ -120,6 +121,7 @@ export const TOOLS = defineTools({
     letterKey: KEYS.T,
     numericKey: KEYS["8"],
   },
+  code: { icon: codeToolIcon, letterKey: KEYS.C },
   stickynote: {
     icon: stickyNoteToolIcon,
     letterKey: KEYS.N,
@@ -327,6 +329,7 @@ export const ArrowToolButton = createToolButton("arrow");
 export const LineToolButton = createToolButton("line");
 export const FreedrawToolButton = createToolButton("freedraw");
 export const TextToolButton = createToolButton("text");
+export const CodeToolButton = createToolButton("code");
 export const StickyNoteToolButton = createToolButton("stickynote");
 export const ImageToolButton = createToolButton("image");
 export const EraserToolButton = createToolButton("eraser");

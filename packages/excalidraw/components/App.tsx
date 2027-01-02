@@ -103,6 +103,10 @@ import {
   newFreeDrawElement,
   newEmbeddableElement,
   newMagicFrameElement,
+  newCodeElement,
+  isCodeElement,
+  subscribeCodeLanguageLoaded,
+  invalidateCodeElementsCache,
   newStickyNoteElement,
   newIframeElement,
   newArrowElement,
@@ -226,6 +230,7 @@ import type {
   InitializedExcalidrawImageElement,
   ExcalidrawImageElement,
   FileId,
+  ExcalidrawCodeElement,
   NonDeletedExcalidrawElement,
   ExcalidrawTextContainer,
   ExcalidrawFrameLikeElement,
@@ -353,6 +358,8 @@ import { AppClipboard } from "./App.clipboard";
 import { AppText } from "./App.text";
 import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
+import { CodeWysiwyg } from "./CodeWysiwyg";
+import { CodeBlockOverlay } from "./CodeBlockOverlay";
 import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor } from "./App.cursor";
 import { AppEllipseArc } from "./App.ellipseArc";
@@ -595,6 +602,62 @@ class App extends React.Component<AppProps, AppState> {
   public duplicate: AppDuplicate = new AppDuplicate(this, {
     getPointerCount: () => gesture.pointers.size,
   });
+  private unsubscribeCodeLanguage?: () => void;
+  private hoveredCodeId: string | null = null;
+
+  public createCodeBlock = (
+    center: { x: number; y: number },
+    content?: Pick<ExcalidrawCodeElement, "code" | "language">,
+  ) => {
+    const { state } = this;
+    const element = newCodeElement({
+      ...center,
+      language: state.currentItemCodeLanguage,
+      codeTheme: state.currentItemCodeTheme,
+      wordWrap: state.currentItemCodeWordWrap,
+      showLineNumbers: state.currentItemCodeShowLineNumbers,
+      fontSize: state.currentItemCodeFontSize,
+      opacity: state.currentItemOpacity,
+      frameId: this.getTopLayerFrameAtSceneCoords(center)?.id ?? null,
+      renderEnvironment: this.renderEnvironment,
+      ...content,
+    });
+    return {
+      ...element,
+      x: center.x - element.width / 2,
+      y: center.y - element.height / 2,
+    };
+  };
+
+  public startCodeEditing = (
+    element: NonDeleted<ExcalidrawCodeElement>,
+    select = true,
+  ) => {
+    if (!element.locked && !this.state.viewModeEnabled) {
+      this.setState((prevState) => ({
+        editingCodeElement: element,
+        selectedElementIds: select
+          ? { [element.id]: true }
+          : prevState.selectedElementIds,
+        selectedGroupIds: select ? {} : prevState.selectedGroupIds,
+      }));
+    }
+  };
+
+  public finishCodeEditing = () => {
+    if (this.state.editingCodeElement) {
+      this.store.scheduleCapture();
+      this.setState({ editingCodeElement: null });
+    }
+  };
+
+  private setHoveredCode = (id: string | null) => {
+    if (this.hoveredCodeId !== id) {
+      this.hoveredCodeId = id;
+      this.triggerRender();
+    }
+  };
+
   public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
@@ -1741,9 +1804,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private lastEmbeddablesSceneNonce: number | undefined;
-  private lastValidateEmbeddable:
-    | AppProps["validateEmbeddable"]
-    | undefined;
+  private lastValidateEmbeddable: AppProps["validateEmbeddable"] | undefined;
 
   private updateEmbeddables = () => {
     const sceneNonce = this.scene.getSceneNonce();
@@ -2396,6 +2457,9 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private toggleOverscrollBehavior = (event: React.PointerEvent) => {
+    if (event.type === "pointerleave") {
+      this.setHoveredCode(null);
+    }
     // when pointer inside editor, disable overscroll behavior to prevent
     // panning to trigger history back/forward on MacOS Chrome
     this.ownerDocument.documentElement.style.overscrollBehaviorX =
@@ -2453,6 +2517,16 @@ class App extends React.Component<AppProps, AppState> {
             this.state.cursorButton === "down");
 
     const firstSelectedElement = selectedElements[0];
+    const hoveredCode =
+      this.hoveredCodeId &&
+      (isSelectionLikeTool(this.state.activeTool.type) ||
+        this.state.viewModeEnabled)
+        ? this.scene.getNonDeletedElement(this.hoveredCodeId)
+        : null;
+    const overlayElement =
+      this.state.editingCodeElement ??
+      hoveredCode ??
+      (selectedElements.length === 1 ? firstSelectedElement : null);
 
     const showShapeSwitchPanel =
       editorJotaiStore.get(convertElementTypePopupAtom)?.type === "panel";
@@ -2577,6 +2651,33 @@ class App extends React.Component<AppProps, AppState> {
                           </LayerUI>
 
                           <div className="excalidraw-textEditorContainer" />
+                          {this.state.editingCodeElement &&
+                            !this.state.viewModeEnabled && (
+                              <CodeWysiwyg
+                                key={`code-editor-${this.state.editingCodeElement.id}`}
+                                app={this}
+                                element={this.state.editingCodeElement}
+                              />
+                            )}
+                          {this.isInteractionEnabled() &&
+                            isCodeElement(overlayElement) &&
+                            !this.state.editingTextElement &&
+                            !this.state.editingFrame &&
+                            !this.state.selectedLinearElement?.isEditing &&
+                            !this.state.croppingElementId &&
+                            !this.state.isRotating &&
+                            !this.state.isResizing &&
+                            !this.state.newElement &&
+                            !this.state.resizingElement &&
+                            !this.state.selectedElementsAreBeingDragged &&
+                            !this.state.selectionElement &&
+                            !this.toolDrag.isDragging() && (
+                              <CodeBlockOverlay
+                                key={`code-overlay-${overlayElement.id}`}
+                                app={this}
+                                element={overlayElement}
+                              />
+                            )}
                           <div className="excalidraw-contextMenuContainer" />
                           <div className="excalidraw-eye-dropper-container" />
                           <SVGLayer
@@ -3967,6 +4068,10 @@ class App extends React.Component<AppProps, AppState> {
   public async componentDidMount() {
     this.unmounted = false;
     this.fonts.onMount();
+    this.unsubscribeCodeLanguage = subscribeCodeLanguageLoaded(() => {
+      invalidateCodeElementsCache(this.scene.getNonDeletedElements());
+      this.scene.triggerUpdate();
+    });
     this.api = this.createExcalidrawAPI();
     this.host.sync();
 
@@ -4067,6 +4172,7 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
+    this.unsubscribeCodeLanguage?.();
     // we're recreating the api object reference so that the
     // <ExcalidrawAPIContext.Provider/> picks up on it
     this.api = { ...this.api, isDestroyed: true };
@@ -4635,6 +4741,23 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
+    if (this.state.editingCodeElement) {
+      const editing = this.state.editingCodeElement;
+      const current = this.scene.getNonDeletedElement(editing.id);
+      if (
+        !isCodeElement(current) ||
+        current.locked ||
+        this.state.viewModeEnabled ||
+        Object.keys(this.state.selectedElementIds).some(
+          (id) => id !== editing.id,
+        )
+      ) {
+        this.setState({ editingCodeElement: null });
+      } else if (current !== editing) {
+        this.setState({ editingCodeElement: current });
+      }
+    }
+
     // failsafe in case the state is being updated in incorrect order resulting
     // in the editingTextElement being now a deleted element. Resolved against
     // the scene by id, since the state holds an immutable snapshot whose
@@ -4655,7 +4778,9 @@ class App extends React.Component<AppProps, AppState> {
     // on the target viewport.
     const scrolledOutside =
       // hide when editing text
-      this.state.editingTextElement || this.viewport.isAnimating
+      this.state.editingTextElement ||
+      this.state.editingCodeElement ||
+      this.viewport.isAnimating
         ? false
         : !this.visibleElements.length && this.hasRenderableElements;
     if (this.state.scrolledOutside !== scrolledOutside) {
@@ -5328,6 +5453,9 @@ class App extends React.Component<AppProps, AppState> {
   // Input handling
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
+      if (this.state.editingCodeElement) {
+        return;
+      }
       if (!this.isInteractionEnabled()) {
         return;
       }
@@ -5709,6 +5837,11 @@ class App extends React.Component<AppProps, AppState> {
         const selectedElements = this.scene.getSelectedElements(this.state);
         if (selectedElements.length === 1) {
           const selectedElement = selectedElements[0];
+          if (isCodeElement(selectedElement)) {
+            event.preventDefault();
+            this.startCodeEditing(selectedElement);
+            return;
+          }
           if (event[KEYS.CTRL_OR_CMD] || isLineElement(selectedElement)) {
             if (isLinearElement(selectedElement)) {
               if (
@@ -5839,6 +5972,9 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   private onKeyUp = withBatchedUpdates((event: KeyboardEvent) => {
+    if (this.state.editingCodeElement) {
+      return;
+    }
     this.modifiers.sync(event);
     if (!this.isInteractionEnabled()) {
       return;
@@ -6472,6 +6608,7 @@ class App extends React.Component<AppProps, AppState> {
     if (
       !this.isInteractionEnabled() ||
       this.state.editingTextElement ||
+      this.state.editingCodeElement ||
       !this.shouldHandleBrowserCanvasDoubleClick(event.type)
     ) {
       return;
@@ -6641,6 +6778,10 @@ class App extends React.Component<AppProps, AppState> {
     this.cursor.reset();
     if (!this.state.viewModeEnabled) {
       const hitElement = this.getElementAtPosition(sceneX, sceneY);
+      if (isCodeElement(hitElement)) {
+        this.startCodeEditing(hitElement);
+        return;
+      }
 
       if (isIframeLikeElement(hitElement)) {
         if (this.isIframeLikeInteractive(hitElement)) {
@@ -7547,6 +7688,12 @@ class App extends React.Component<AppProps, AppState> {
       },
     );
 
+    this.setHoveredCode(
+      isCodeElement(hitElementMightBeLocked)
+        ? hitElementMightBeLocked.id
+        : null,
+    );
+
     let hitElement: NonDeleted<ExcalidrawElement> | null = null;
     if (hitElementMightBeLocked && hitElementMightBeLocked.locked) {
       hitElement = null;
@@ -8143,6 +8290,16 @@ class App extends React.Component<AppProps, AppState> {
         this.selection.add(pointerDownState.hit.element);
         pointerDownState.hit.wasAddedToSelection = true;
       }
+    } else if (this.state.activeTool.type === "code") {
+      const element = this.createCodeBlock(pointerDownState.origin);
+      const [x, y] = getGridPoint(
+        element.x,
+        element.y,
+        event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+      );
+      const block = { ...element, x, y };
+      this.insertNewElement(block);
+      this.setState({ newElement: block, multiElement: null });
     } else if (this.state.activeTool.type === "text") {
       this.textTool.handlePointerDown(event, pointerDownState);
     } else if (
@@ -10013,6 +10170,22 @@ class App extends React.Component<AppProps, AppState> {
         childEvent,
       );
 
+      if (isCodeElement(newElement)) {
+        this.store.scheduleCapture();
+        const isToolLocked = this.isToolLocked();
+        this.setState({
+          newElement: null,
+          activeTool: isToolLocked
+            ? activeTool
+            : updateActiveTool(this.state, {
+                type: this.state.preferredSelectionTool.type,
+              }),
+        });
+        this.cursor.reset();
+        this.startCodeEditing(newElement, !isToolLocked);
+        return;
+      }
+
       if (newElement?.type === "freedraw") {
         const pointerCoords = viewportCoordsToSceneCoords(
           childEvent,
@@ -11335,6 +11508,20 @@ class App extends React.Component<AppProps, AppState> {
 
     const newElement = this.state.newElement;
     if (!newElement) {
+      return;
+    }
+
+    if (isCodeElement(newElement)) {
+      const [x, y] = getGridPoint(
+        pointerCoords.x - newElement.width / 2,
+        pointerCoords.y - newElement.height / 2,
+        event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+      );
+      this.scene.mutateElement(newElement, {
+        x,
+        y,
+        frameId: this.getTopLayerFrameAtSceneCoords(pointerCoords)?.id ?? null,
+      });
       return;
     }
 

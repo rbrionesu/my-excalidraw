@@ -33,6 +33,7 @@ import {
   bucketFillIcon,
   mermaidLogoIcon,
   MagicIcon,
+  codeToolIcon,
   stickyNoteToolIcon,
 } from "./icons";
 
@@ -116,6 +117,7 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
   const extraTools: readonly typeof activeTool.type[] = (
     [
       "text",
+      "code",
       "stickynote",
       "frame",
       "embeddable",
@@ -140,6 +142,8 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
       ? ImageIcon
       : activeTool.type === "frame"
       ? frameToolIcon
+      : activeTool.type === "code"
+      ? TOOLS.code.icon
       : activeTool.type === "stickynote"
       ? stickyNoteToolIcon
       : activeTool.type === "embeddable"
@@ -283,6 +287,16 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
               {t("toolBar.image")}
             </DropdownMenu.Item>
           )}
+          <DropdownMenu.Item
+            onSelect={() => app.setActiveTool({ type: "code" })}
+            icon={codeToolIcon}
+            shortcut={getToolShortcut("code")}
+            data-testid="toolbar-code"
+            selected={activeTool.type === "code"}
+            disabled={isToolButtonDisabled(app, "code")}
+          >
+            {t("toolBar.code")}
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={() => app.setActiveTool({ type: "stickynote" })}
             icon={stickyNoteToolIcon}

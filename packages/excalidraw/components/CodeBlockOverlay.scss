@@ -1,0 +1,42 @@
+.excalidraw .CodeBlockOverlay {
+  position: absolute;
+  pointer-events: none;
+  z-index: var(--zIndex-canvasButtons);
+
+  &__actions {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    right: 8px;
+    top: 0;
+
+    button {
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      pointer-events: auto;
+      height: 24px;
+      width: 26px;
+      padding: 0;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: inherit;
+
+      &:hover,
+      &:focus-visible {
+        background: color-mix(in srgb, currentColor 12%, transparent);
+      }
+
+      &[aria-pressed="true"] {
+        background: color-mix(in srgb, currentColor 18%, transparent);
+      }
+
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+  }
+}

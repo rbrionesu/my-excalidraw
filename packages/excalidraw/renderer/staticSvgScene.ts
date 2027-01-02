@@ -1,4 +1,6 @@
 import {
+  DEFAULT_CODE_BLOCK_RADIUS,
+  DEFAULT_CODE_BLOCK_GUTTER_PADDING_RIGHT,
   BOUND_TEXT_PADDING,
   FRAME_STYLE,
   MAX_DECIMALS_FOR_SVG_EXPORT,
@@ -39,6 +41,10 @@ import { getCornerRadius, isPathALoop } from "@excalidraw/element";
 
 import { ShapeCache } from "@excalidraw/element";
 import {
+  computeCodeBlockLayout,
+  getCodeBlockPalette,
+  resolveCodeBlockTheme,
+  getCodeLanguageLabel,
   getStickyNoteFooter,
   getStickyNotePathCommands,
   type StickyNotePathCommand,
@@ -160,6 +166,132 @@ const renderElementToSvg = (
       // Since this is used only during editing experience, which is canvas based,
       // this should not happen
       throw new Error("Selection rendering is not supported for SVG");
+    }
+    case "code": {
+      const layout = computeCodeBlockLayout(
+        element,
+        renderConfig.renderEnvironment,
+      );
+      const palette = getCodeBlockPalette(
+        resolveCodeBlockTheme(element, renderConfig.theme),
+      );
+      const { width, height, contentX, contentY, headerHeight, lineHeightPx } =
+        layout;
+      const create = <K extends keyof SVGElementTagNameMap>(
+        tag: K,
+        attrs: Record<string, string | number>,
+      ) => {
+        const node = svgRoot.ownerDocument.createElementNS(SVG_NS, tag);
+        for (const [name, value] of Object.entries(attrs)) {
+          node.setAttribute(name, String(value));
+        }
+        return node;
+      };
+      const group = create("g", {
+        transform: `translate(${offsetX || 0} ${
+          offsetY || 0
+        }) rotate(${degree} ${cx} ${cy})`,
+        opacity,
+      });
+      const rect = {
+        x: 0.5,
+        y: 0.5,
+        width: width - 1,
+        height: height - 1,
+        rx: DEFAULT_CODE_BLOCK_RADIUS,
+      };
+      const clip = create("clipPath", { id: `code-${element.id}` });
+      clip.appendChild(create("rect", rect));
+      const content = create("g", {
+        "clip-path": `url(#${clip.id})`,
+        "font-family": getFontFamilyString(element),
+        "font-size": element.fontSize,
+        direction: "ltr",
+        "font-variant-ligatures": "none",
+      });
+      group.append(
+        clip,
+        create("rect", {
+          ...rect,
+          fill: palette.background,
+          stroke: palette.border,
+          "stroke-width": 1,
+        }),
+        content,
+      );
+      content.appendChild(
+        create("line", {
+          x1: 1,
+          x2: width - 1,
+          y1: headerHeight - 0.5,
+          y2: headerHeight - 0.5,
+          stroke: palette.headerDivider,
+        }),
+      );
+      const label = create("text", {
+        x: layout.paddingX,
+        y: headerHeight / 2,
+        "dominant-baseline": "central",
+        "font-family": "system-ui, sans-serif",
+        "font-weight": 500,
+        "font-size": 12,
+        fill: palette.headerText,
+      });
+      label.textContent = getCodeLanguageLabel(element.language);
+      content.appendChild(label);
+      const numberX = contentX - DEFAULT_CODE_BLOCK_GUTTER_PADDING_RIGHT;
+      if (element.showLineNumbers) {
+        const x = Math.round((numberX + contentX) / 2) + 0.5;
+        content.appendChild(
+          create("line", {
+            x1: x,
+            x2: x,
+            y1: contentY,
+            y2: contentY + layout.visualLines.length * lineHeightPx,
+            stroke: palette.gutterDivider,
+          }),
+        );
+      }
+      const baseline =
+        contentY +
+        getVerticalOffset(element.fontFamily, element.fontSize, lineHeightPx);
+      for (const [index, line] of layout.visualLines.entries()) {
+        const y = baseline + index * lineHeightPx;
+        if (element.showLineNumbers && line.logicalLineNumber !== null) {
+          const number = create("text", {
+            x: numberX,
+            y,
+            fill: palette.lineNumber,
+            "text-anchor": "end",
+          });
+          number.textContent = String(line.logicalLineNumber);
+          content.appendChild(number);
+        }
+        const text = create("text", { x: contentX, y });
+        text.setAttributeNS(
+          "http://www.w3.org/XML/1998/namespace",
+          "xml:space",
+          "preserve",
+        );
+        text.style.whiteSpace = "pre";
+        for (const token of line.tokens) {
+          const span = create("tspan", { fill: palette.tokens[token.type] });
+          span.textContent = token.text;
+          text.appendChild(span);
+        }
+        content.appendChild(text);
+      }
+      addToRoot(
+        maybeWrapNodesInFrameClipPath(
+          element,
+          root,
+          [group],
+          renderConfig.frameRendering,
+          elementsMap,
+        ) || group,
+        element,
+      );
+      break;
     }
     case "stickynote": {
       const getPathData = (commands: StickyNotePathCommand[]) =>

@@ -8,6 +8,7 @@ import {
   isElbowArrow,
   isImageElement,
   isLinearElement,
+  isCodeElement,
   isTextElement,
   hasStrokeColor,
   toolIsArrow,
@@ -115,6 +116,9 @@ export const getShapeActionPredicates = (
   const hasSelection = targetElements.length > 0;
 
   return {
+    code:
+      activeToolType === "code" ||
+      (hasSelection && targetElements.every(isCodeElement)),
     /** some element(s) selected */
     hasSelection,
     /** actions on selected elements (delete/duplicate/...) */

@@ -26,6 +26,11 @@ import {
 } from "@excalidraw/common";
 
 import {
+  CODE_LANGUAGES,
+  isCodeElement,
+  loadCodeLanguage,
+  normalizeCodeLanguage,
+  updateCodeBlockLayout,
   canBecomePolygon,
   normalizeStickyNote,
   getNonDeletedElements,
@@ -92,6 +97,7 @@ import type { LocalPoint, Radians } from "@excalidraw/math";
 import type {
   Arrowhead,
   ElementsMap,
+  ExcalidrawCodeElement,
   ExcalidrawBindableElement,
   ExcalidrawElbowArrowElement,
   ExcalidrawElement,
@@ -999,6 +1005,144 @@ export const actionChangeOpacity = register<ExcalidrawElement["opacity"]>({
         step={10}
         testId="opacity"
       />
+    );
+  },
+});
+
+type CodeProperties = Pick<
+  ExcalidrawCodeElement,
+  "language" | "codeTheme" | "fontSize" | "wordWrap" | "showLineNumbers"
+>;
+
+export const actionChangeCodeProperties = register<Partial<CodeProperties>>({
+  name: "changeCodeProperties",
+  label: "element.code",
+  trackEvent: false,
+  perform: (elements, appState, updates, app) => {
+    if (!updates) {
+      return false;
+    }
+    if (updates.language) {
+      void loadCodeLanguage(updates.language);
+    }
+    for (const element of getTargetElements(
+      app.scene.getNonDeletedElementsMap(),
+      appState,
+    )) {
+      if (isCodeElement(element) && !element.locked) {
+        updateCodeBlockLayout(
+          element,
+          app.scene,
+          updates,
+          app.renderEnvironment,
+        );
+      }
+    }
+    return {
+      appState: {
+        currentItemCodeLanguage:
+          updates.language ?? appState.currentItemCodeLanguage,
+        currentItemCodeTheme:
+          updates.codeTheme ?? appState.currentItemCodeTheme,
+        currentItemCodeFontSize:
+          updates.fontSize ?? appState.currentItemCodeFontSize,
+        currentItemCodeWordWrap:
+          updates.wordWrap ?? appState.currentItemCodeWordWrap,
+        currentItemCodeShowLineNumbers:
+          updates.showLineNumbers ?? appState.currentItemCodeShowLineNumbers,
+      },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    };
+  },
+  PanelComponent: ({ appState, app, updateData }) => {
+    const blocks = getTargetElements(
+      app.scene.getNonDeletedElementsMap(),
+      appState,
+    ).filter(isCodeElement);
+    const defaults: CodeProperties = {
+      language: appState.currentItemCodeLanguage,
+      codeTheme: appState.currentItemCodeTheme,
+      fontSize: appState.currentItemCodeFontSize,
+      wordWrap: appState.currentItemCodeWordWrap,
+      showLineNumbers: appState.currentItemCodeShowLineNumbers,
+    };
+    const current = <K extends keyof CodeProperties>(key: K) => {
+      const first = blocks[0] ?? defaults;
+      return blocks.every((block) => block[key] === first[key])
+        ? first[key]
+        : null;
+    };
+    const segments = <K extends keyof CodeProperties>(
+      key: K,
+      label: string,
+      options: [CodeProperties[K], string][],
+    ) => {
+      const value = current(key);
+      return (
+        <fieldset>
+          <legend>{label}</legend>
+          <div className="buttonList code-property-buttons">
+            {options.map(([option, text]) => (
+              <button
+                type="button"
+                key={text}
+                className={value === option ? "active" : undefined}
+                aria-pressed={value === option}
+                data-testid={`code-${key}-${option}`}
+                onClick={() => updateData({ [key]: option })}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      );
+    };
+    const toggle: [boolean, string][] = [
+      [false, t("codeBlock.off")],
+      [true, t("codeBlock.on")],
+    ];
+    const language = current("language");
+    return (
+      <>
+        <label className="control-label">
+          {t("labels.language")}
+          <select
+            className="code-language-select"
+            data-testid="code-language"
+            value={language ?? ""}
+            onChange={(event) =>
+              updateData({
+                language: normalizeCodeLanguage(event.currentTarget.value),
+              })
+            }
+          >
+            {language === null && (
+              <option value="" disabled>
+                —
+              </option>
+            )}
+            {CODE_LANGUAGES.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {segments("codeTheme", t("labels.theme"), [
+          ["auto", t("codeBlock.auto")],
+          ["light", t("codeBlock.light")],
+          ["dark", t("codeBlock.dark")],
+        ])}
+        {segments("fontSize", t("labels.fontSize"), [
+          [14, "S"],
+          [16, "M"],
+          [20, "L"],
+          [24, "XL"],
+        ])}
+        {segments("showLineNumbers", t("codeBlock.lineNumbers"), toggle)}
+        {segments("wordWrap", t("codeBlock.wordWrap"), toggle)}
+      </>
     );
   },
 });

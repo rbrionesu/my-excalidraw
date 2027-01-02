@@ -16,6 +16,7 @@ export {
   actionChangeSloppiness,
   actionChangeFreedrawMode,
   actionChangeOpacity,
+  actionChangeCodeProperties,
   actionChangeFontSize,
   actionChangeFontFamily,
   actionChangeTextAlign,

@@ -11,6 +11,8 @@ import {
   type CombineBrandsIfNeeded,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
+  DEFAULT_CODE_BLOCK_FONT_SIZE,
+  DEFAULT_CODE_BLOCK_LINE_HEIGHT,
   DEFAULT_STROKE_STREAMLINE,
   DEFAULT_TEXT_ALIGN,
   DEFAULT_VERTICAL_ALIGN,
@@ -45,6 +47,9 @@ import {
   projectFixedPointOntoDiagonal,
   isNonDeletedElement,
   normalizeEllipseArc,
+  getCodeBlockDimensions,
+  normalizeCodeLanguage,
+  normalizeCodeString,
 } from "@excalidraw/element";
 import { normalizeFixedPoint } from "@excalidraw/element";
 import {
@@ -237,6 +242,7 @@ export const AllowedExcalidrawActiveTools: Record<
   arrow: true,
   freedraw: true,
   stickynote: true,
+  code: true,
   eraser: false,
   custom: true,
   frame: true,
@@ -301,6 +307,13 @@ const getFontFamilyByName = (fontFamilyName: string): FontFamily => {
 
   return DEFAULT_FONT_FAMILY;
 };
+
+const restoreCodeLanguage = (value: unknown) =>
+  normalizeCodeLanguage(typeof value === "string" ? value : null);
+const restoreCodeTheme = (value: unknown) =>
+  value === "dark" || value === "light" ? value : "auto";
+const restoreCodeFontSize = (value: unknown) =>
+  isFiniteNumber(value) && value > 0 ? value : DEFAULT_CODE_BLOCK_FONT_SIZE;
 
 /**
  * Keeps whatever the document holds, as master always has - only a missing
@@ -782,6 +795,30 @@ export const restoreElement = (
     case "iframe":
     case "embeddable":
       return restoreElementWithProperties(element, {});
+    case "code": {
+      const block = restoreElementWithProperties(element, {
+        code: normalizeCodeString(
+          typeof element.code === "string" ? element.code : "",
+        ),
+        language: restoreCodeLanguage(element.language),
+        codeTheme: restoreCodeTheme(element.codeTheme),
+        showLineNumbers: element.showLineNumbers === true,
+        wordWrap: element.wordWrap === true,
+        fontSize: restoreCodeFontSize(element.fontSize),
+        fontFamily: element.fontFamily ?? FONT_FAMILY.Cascadia,
+        lineHeight:
+          isFiniteNumber(element.lineHeight) && element.lineHeight > 0
+            ? element.lineHeight
+            : DEFAULT_CODE_BLOCK_LINE_HEIGHT,
+      });
+      const width = isFiniteNumber(block.width) ? block.width : 0;
+      return {
+        ...block,
+        roughness: 0,
+        roundness: null,
+        ...getCodeBlockDimensions({ ...block, width }),
+      };
+    }
     case "stickynote":
       return normalizeStickyNote(
         restoreElementWithProperties(element, {
@@ -1040,7 +1077,10 @@ export const restoreElements = <T extends ExcalidrawElement>(
         const localElement = existingElementsMap?.get(element.id);
 
         const shouldMarkAsDeleted =
-          opts?.deleteInvisibleElements && isInvisiblySmallElement(element);
+          opts?.deleteInvisibleElements &&
+          isInvisiblySmallElement(
+            element.type === "code" ? migratedElement : element,
+          );
 
         if (shouldMarkAsDeleted) {
           migratedElement = bumpVersion(migratedElement, localElement?.version);
@@ -1450,6 +1490,17 @@ export const restoreAppState = (
     currentItemStickynoteBackgroundColor: normalizeStickyNoteBackgroundColor(
       nextAppState.currentItemStickynoteBackgroundColor,
     ),
+    currentItemCodeLanguage: restoreCodeLanguage(
+      nextAppState.currentItemCodeLanguage,
+    ),
+    currentItemCodeTheme: restoreCodeTheme(nextAppState.currentItemCodeTheme),
+    currentItemCodeShowLineNumbers:
+      nextAppState.currentItemCodeShowLineNumbers === true,
+    currentItemCodeWordWrap: nextAppState.currentItemCodeWordWrap === true,
+    currentItemCodeFontSize: restoreCodeFontSize(
+      nextAppState.currentItemCodeFontSize,
+    ),
+    editingCodeElement: null,
     editingFrame: null,
   };
 };

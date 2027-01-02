@@ -12,6 +12,9 @@ import type {
 
 import type {
   PointerType,
+  ExcalidrawCodeElement,
+  CodeBlockTheme,
+  CodeLanguage,
   NonDeletedExcalidrawElement,
   NonDeleted,
   TextAlign,
@@ -398,6 +401,12 @@ export interface AppState extends ElementsState {
   currentItemStrokeVariability: StrokeVariability;
   currentItemFontFamily: FontFamily;
   currentItemFontSize: number;
+  currentItemCodeLanguage: CodeLanguage;
+  currentItemCodeTheme: CodeBlockTheme;
+  currentItemCodeShowLineNumbers: boolean;
+  currentItemCodeWordWrap: boolean;
+  currentItemCodeFontSize: number;
+  editingCodeElement: NonDeleted<ExcalidrawCodeElement> | null;
   currentItemTextAlign: TextAlign;
   currentHoveredFontFamily: FontFamily | null;
   currentItemArrowType: ArrowType;

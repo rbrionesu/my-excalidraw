@@ -9,7 +9,7 @@ describe("getFoldedTools", () => {
   });
 
   it("keeps the menu in toolbar order as more tools fold", () => {
-    expect(getFoldedTools(9)).toEqual([
+    expect(getFoldedTools(10)).toEqual([
       "rectangle",
       "diamond",
       "ellipse",
@@ -17,6 +17,7 @@ describe("getFoldedTools", () => {
       "line",
       "freedraw",
       "text",
+      "code",
       "stickynote",
       "eraser",
     ]);
@@ -44,6 +45,6 @@ describe("getToolbarFoldCount", () => {
 
   it("folds at most every foldable tool", () => {
     expect(count(514 - 9 * 38)).toBe(9);
-    expect(count(10)).toBe(9);
+    expect(count(10)).toBe(10);
   });
 });

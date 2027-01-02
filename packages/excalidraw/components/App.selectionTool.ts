@@ -854,6 +854,7 @@ export class AppSelectionTool {
         selectedElements.length > 0 &&
         !pointerDownState.withCmdOrCtrl &&
         !this.app.state.editingTextElement &&
+        !this.app.state.editingCodeElement &&
         this.app.state.activeEmbeddable?.state !== "active"
       ) {
         const dragOffset = {
@@ -1275,6 +1276,7 @@ export class AppSelectionTool {
           state.selectedLinearElement.hoverPointIndex !== -1) ||
         isElbowArrow(element) ||
         element.id === state.editingTextElement?.id ||
+        element.id === state.editingCodeElement?.id ||
         // HACK: Disable transform handles for linear elements on mobile until a
         // better way of showing them is found
         (isLinearElement(element) &&

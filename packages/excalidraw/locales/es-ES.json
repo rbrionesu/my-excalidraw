@@ -398,7 +398,21 @@
     "asyncPasteFailedOnParse": "No se pudo pegar.",
     "copyToSystemClipboardFailed": "No se pudo copiar al portapapeles."
   },
+  "codeBlock": {
+    "placeholder": "// Escribe código...",
+    "auto": "Auto",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "lineNumbers": "Números de línea",
+    "wordWrap": "Ajuste de línea",
+    "off": "No",
+    "on": "Sí",
+    "copy": "Copiar código",
+    "copied": "Código copiado",
+    "lines": "Líneas"
+  },
   "toolBar": {
+    "code": "Bloque de código",
     "selection": "Selección",
     "lasso": "Selección de lazo",
     "image": "Insertar imagen",
@@ -431,6 +445,7 @@
     "tooComplex": "Esta zona es demasiado compleja para rellenarla."
   },
   "element": {
+    "code": "Bloque de código",
     "rectangle": "Rectángulo",
     "diamond": "Rombo",
     "ellipse": "Elipse",
@@ -453,6 +468,8 @@
     "shapes": "Formas"
   },
   "hints": {
+    "code": "Haz clic o arrastra para colocar un bloque de código",
+    "editCode": "Pulsa Esc para terminar de editar",
     "dismissSearch": "{{shortcut}} Para descartar la búsqueda",
     "canvasPanning": "Para mover el lienzo, mantén pulsado {{shortcut_1}} o {{shortcut_2}} mientras arrastras o usa la herramienta de mano",
     "linearElement": "Haz clic para dibujar múltiples puntos, arrastrar para solo una línea",

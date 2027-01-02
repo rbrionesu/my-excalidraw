@@ -22,6 +22,7 @@ import {
   newImageElement,
   newLinearElement,
   newMagicFrameElement,
+  newCodeElement,
   newStickyNoteElement,
   newTextElement,
 } from "@excalidraw/element";
@@ -48,6 +49,7 @@ import type {
   ExcalidrawMagicFrameElement,
   ExcalidrawElbowArrowElement,
   ExcalidrawArrowElement,
+  ExcalidrawCodeElement,
   ExcalidrawStickyNoteElement,
   FixedSegment,
   NonDeleted,
@@ -208,13 +210,19 @@ export class API {
     opacity?: ExcalidrawGenericElement["opacity"];
     // text props
     text?: T extends "text" ? ExcalidrawTextElement["text"] : never;
-    fontSize?: T extends "text" ? ExcalidrawTextElement["fontSize"] : never;
-    fontFamily?: T extends "text" ? ExcalidrawTextElement["fontFamily"] : never;
+    fontSize?: T extends "text" | "code" ? ExcalidrawTextElement["fontSize"] : never;
+    fontFamily?: T extends "text" | "code" ? ExcalidrawTextElement["fontFamily"] : never;
     textAlign?: T extends "text" ? ExcalidrawTextElement["textAlign"] : never;
     verticalAlign?: T extends "text"
       ? ExcalidrawTextElement["verticalAlign"]
       : never;
     boundElements?: ExcalidrawGenericElement["boundElements"];
+    code?: T extends "code" ? ExcalidrawCodeElement["code"] : never;
+    language?: T extends "code" ? ExcalidrawCodeElement["language"] : never;
+    codeTheme?: T extends "code" ? ExcalidrawCodeElement["codeTheme"] : never;
+    wordWrap?: T extends "code" ? ExcalidrawCodeElement["wordWrap"] : never;
+    showLineNumbers?: T extends "code" ? ExcalidrawCodeElement["showLineNumbers"] : never;
+    lineHeight?: T extends "code" ? ExcalidrawCodeElement["lineHeight"] : never;
     baseHeight?: T extends "stickynote"
       ? ExcalidrawStickyNoteElement["baseHeight"]
       : never;
@@ -258,6 +266,8 @@ export class API {
       ? ExcalidrawFrameElement
       : T extends "magicframe"
       ? ExcalidrawMagicFrameElement
+      : T extends "code"
+      ? ExcalidrawCodeElement
       : T extends "stickynote"
       ? ExcalidrawStickyNoteElement
       : ExcalidrawGenericElement
@@ -337,6 +347,19 @@ export class API {
         element = newIframeElement({
           type: "iframe",
           ...base,
+        });
+        break;
+      case "code":
+        element = newCodeElement({
+          ...base,
+          code: rest.code,
+          language: rest.language,
+          codeTheme: rest.codeTheme,
+          showLineNumbers: rest.showLineNumbers,
+          wordWrap: rest.wordWrap,
+          fontSize: rest.fontSize,
+          fontFamily: rest.fontFamily,
+          lineHeight: rest.lineHeight,
         });
         break;
       case "stickynote":

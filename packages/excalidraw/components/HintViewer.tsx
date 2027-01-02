@@ -108,6 +108,12 @@ const getHints = ({
     return t("hints.embeddable");
   }
 
+  if (appState.editingCodeElement) {
+    return t("hints.editCode");
+  }
+  if (activeTool.type === "code") {
+    return t("hints.code");
+  }
   if (activeTool.type === "stickynote") {
     return t("hints.stickynote");
   }

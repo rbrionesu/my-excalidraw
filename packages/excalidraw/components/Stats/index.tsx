@@ -317,6 +317,12 @@ export const StatsInner = memo(
                           : t(`element.${singleElement.type}`)}
                       </StatsRow>
 
+                      {singleElement.type === "code" && (
+                        <StatsRow columns={2}>
+                          <div>{t("codeBlock.lines")}</div>
+                          <div>{singleElement.code.split("\n").length}</div>
+                        </StatsRow>
+                      )}
                       <StatsRow>
                         <Position
                           element={singleElement}

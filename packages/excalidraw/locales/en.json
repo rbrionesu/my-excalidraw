@@ -405,7 +405,21 @@
     "asyncPasteFailedOnParse": "Couldn't paste.",
     "copyToSystemClipboardFailed": "Couldn't copy to clipboard."
   },
+  "codeBlock": {
+    "placeholder": "// Type code...",
+    "auto": "Auto",
+    "light": "Light",
+    "dark": "Dark",
+    "lineNumbers": "Line numbers",
+    "wordWrap": "Word wrap",
+    "off": "Off",
+    "on": "On",
+    "copy": "Copy code",
+    "copied": "Code copied",
+    "lines": "Lines"
+  },
   "toolBar": {
+    "code": "Code block",
     "selection": "Selection",
     "lasso": "Lasso selection",
     "image": "Insert image",
@@ -438,6 +452,7 @@
     "tooComplex": "This region is too complex to fill."
   },
   "element": {
+    "code": "Code block",
     "rectangle": "Rectangle",
     "diamond": "Diamond",
     "ellipse": "Ellipse",
@@ -460,6 +475,8 @@
     "shapes": "Shapes"
   },
   "hints": {
+    "code": "Click or drag to place a code block",
+    "editCode": "Press Esc to finish editing",
     "dismissSearch": "{{shortcut}} to dismiss search",
     "canvasPanning": "To move canvas, hold {{shortcut_1}} or {{shortcut_2}} while dragging, or use the hand tool",
     "linearElement": "Click to start multiple points, drag for single line",

@@ -172,7 +172,8 @@ export const SelectedShapeActions = ({
 
   return (
     <div className="selected-shape-actions">
-      <div>{predicates.strokeColor && renderAction("changeStrokeColor")}</div>
+      {predicates.code && renderAction("changeCodeProperties")}
+      {predicates.strokeColor && <div>{renderAction("changeStrokeColor")}</div>}
       {predicates.backgroundColor && (
         <div>{renderAction("changeBackgroundColor")}</div>
       )}
@@ -273,7 +274,7 @@ const CombinedShapeProperties = ({
             className={clsx("compact-action-button properties-trigger", {
               active: isOpen,
             })}
-            title={t("labels.stroke")}
+            title={predicates.code ? t("element.code") : t("labels.stroke")}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -294,6 +295,7 @@ const CombinedShapeProperties = ({
             onClose={() => {}}
           >
             <div className="selected-shape-actions">
+              {predicates.code && renderAction("changeCodeProperties")}
               {predicates.fill && renderAction("changeFillStyle")}
               {predicates.strokeWidth && renderAction("changeStrokeWidth")}
               {

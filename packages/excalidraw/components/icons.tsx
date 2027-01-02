@@ -1723,6 +1723,15 @@ export const codeIcon = createIcon(
   tablerIconProps,
 );
 
+export const codeToolIcon = codeIcon;
+export const codeWrapIcon = createIcon(
+  <path
+    strokeWidth={1.6}
+    d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4m3-3-3 3 3 3M4 18h4"
+  />,
+  tablerIconProps,
+);
+
 export const FontFamilyCodeIcon = codeIcon;
 
 export const TextAlignLeftIcon = createIcon(

@@ -25,7 +25,11 @@ import {
 
 import { ShapeCache } from "@excalidraw/element";
 
-import { isTextElement } from "@excalidraw/element";
+import {
+  isCodeElement,
+  isTextElement,
+  invalidateCodeElementsCache,
+} from "@excalidraw/element";
 
 import { Scene } from "@excalidraw/element";
 
@@ -467,6 +471,10 @@ export class Fonts {
     const elementsMap = this.scene.getNonDeletedElementsMap();
 
     for (const element of this.scene.getNonDeletedElements()) {
+      if (isCodeElement(element)) {
+        invalidateCodeElementsCache([element]);
+        didUpdate = true;
+      }
       if (isTextElement(element)) {
         didUpdate = true;
         ShapeCache.delete(element);
@@ -1050,7 +1058,7 @@ export class Fonts {
   ): Array<ExcalidrawTextElement["fontFamily"]> {
     return Array.from(
       elements.reduce((families, element) => {
-        if (isTextElement(element)) {
+        if (isTextElement(element) || isCodeElement(element)) {
           families.add(element.fontFamily);
         }
         return families;
@@ -1067,12 +1075,15 @@ export class Fonts {
     const charsPerFamily: Record<FontFamily, Set<string>> = {};
 
     for (const element of elements) {
-      if (!isTextElement(element)) {
+      if (!isTextElement(element) && !isCodeElement(element)) {
         continue;
       }
 
       // gather unique codepoints only when inlining fonts
-      for (const char of element.originalText) {
+      const text = isCodeElement(element)
+        ? element.code + (element.showLineNumbers ? "0123456789" : "")
+        : element.originalText;
+      for (const char of text) {
         if (!charsPerFamily[element.fontFamily]) {
           charsPerFamily[element.fontFamily] = new Set();
         }

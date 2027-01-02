@@ -23,6 +23,8 @@ import {
   maybeParseEmbedSrc,
   measureText,
   newElementWith,
+  parseFencedCodeBlock,
+  loadCodeLanguage,
   newTextElement,
   normalizeText,
   wrapText,
@@ -134,6 +136,30 @@ export class AppClipboard {
     if (data.errorMessage) {
       this.app.setState({ errorMessage: data.errorMessage });
       return;
+    }
+
+    if (
+      !dataTransferFiles.length &&
+      !data.elements &&
+      data.text &&
+      !this.app.state.editingCodeElement &&
+      !this.app.state.editingTextElement
+    ) {
+      const fenced = parseFencedCodeBlock(data.text);
+      if (fenced) {
+        void loadCodeLanguage(fenced.language);
+        this.app.addElementsFromPasteOrLibrary({
+          elements: [
+            this.app.createCodeBlock({ x: sceneX, y: sceneY }, fenced),
+          ],
+          files: null,
+          position:
+            this.app.editorInterface.formFactor === "desktop"
+              ? "cursor"
+              : "center",
+        });
+        return;
+      }
     }
 
     // ------------------- Mixed content with no files -------------------

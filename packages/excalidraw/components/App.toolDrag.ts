@@ -7,7 +7,11 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 
-import { isStickyNoteElement, newStickyNoteElement } from "@excalidraw/element";
+import {
+  isCodeElement,
+  isStickyNoteElement,
+  newStickyNoteElement,
+} from "@excalidraw/element";
 
 import type {
   ExcalidrawNonSelectionElement,
@@ -47,6 +51,14 @@ const centered = (center: ScenePoint, width: number, height: number) => ({
  * tool's button draggable — the gesture, preview and drop are shared.
  */
 export const DRAGGABLE_TOOLS: Partial<Record<ToolType, DraggableTool>> = {
+  code: {
+    createElement: (app, center) => app.createCodeBlock(center),
+    onDrop: (app, element) => {
+      if (isCodeElement(element)) {
+        app.startCodeEditing(element);
+      }
+    },
+  },
   stickynote: {
     createElement: (app, center) => {
       const size = DEFAULT_STICKY_NOTE_SIZE;

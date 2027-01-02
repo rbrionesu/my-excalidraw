@@ -42,6 +42,7 @@ import {
   RectangleToolButton,
   SelectionToolButton,
   SelectionToolPopover,
+  CodeToolButton,
   StickyNoteToolButton,
   TextToolButton,
   TOOLS,
@@ -348,6 +349,7 @@ export const Toolbar = ({
             <FreedrawToolButton {...toolProps} />
           ))}
         {shows("text") && <TextToolButton {...toolProps} />}
+        {shows("code") && <CodeToolButton {...toolProps} />}
         {shows("stickynote") && <StickyNoteToolButton {...toolProps} />}
         {shows("eraser") && <EraserToolButton {...toolProps} />}
 

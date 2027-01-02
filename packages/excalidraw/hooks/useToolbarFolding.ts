@@ -13,6 +13,7 @@ const TOOLBAR_PRIORITIES = {
   line: 1,
   freedraw: 3,
   text: 4,
+  code: 2,
   stickynote: 2,
   eraser: 3,
 };
