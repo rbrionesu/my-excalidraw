@@ -116,76 +116,89 @@ const strokeGrid = (
   // scene units → device pixels
   const devicePixels = zoom.value * scale;
 
-  // A line at least a device pixel wide is drawn a whole number of device
-  // pixels wide and centered to cover them exactly — on the half pixel when
-  // the count is odd. Straddling a pixel boundary renders it as two lighter
-  // pixels, which is how the grid looked at every zoom but 100%. Thinner
-  // lines (zoomed far out) keep their sub-pixel width: their lightness is
-  // the point.
-  const snap = (position: number, maxWidthInCssPixels: number) => {
-    // a line is `min(1 / zoom, max)` scene units wide; computed straight in
-    // device pixels, so `(1 / zoom) × zoom` never lands just under 1
+  const snapWidth = (maxWidthInCssPixels: number) => {
     const widthInDevicePixels = Math.min(
       scale,
       maxWidthInCssPixels * devicePixels,
     );
     if (widthInDevicePixels < 1) {
-      return { position, lineWidth: widthInDevicePixels / devicePixels };
+      return {
+        lineWidth: widthInDevicePixels / devicePixels,
+        center: null as number | null,
+      };
     }
     const wholeWidth = Math.round(widthInDevicePixels);
-    const center = wholeWidth % 2 ? 0.5 : 0;
     return {
-      position:
-        (Math.round(position * devicePixels - center) + center) / devicePixels,
       lineWidth: wholeWidth / devicePixels,
+      center: wholeWidth % 2 ? 0.5 : 0,
     };
   };
 
+  const snapPos = (position: number, center: number | null) =>
+    center === null
+      ? position
+      : (Math.round(position * devicePixels - center) + center) / devicePixels;
+
+  const regularStyle = snapWidth(1);
+  const boldStyle = snapWidth(4);
+  const drawRegular = actualGridSize >= 10;
+  const maxX = offsetX + width + gridSize * 2;
+  const maxY = offsetY + height + gridSize * 2;
+  const vStart = offsetY - gridSize;
+  const vEnd = Math.ceil(maxY);
+  const hStart = offsetX - gridSize;
+  const hEnd = Math.ceil(maxX);
+  const boldStep = gridStep * gridSize;
+
   context.save();
 
-  // vertical lines
-  for (let x = offsetX; x < offsetX + width + gridSize * 2; x += gridSize) {
-    const isBold =
-      gridStep > 1 && Math.round(x - scrollX) % (gridStep * gridSize) === 0;
-    // don't render regular lines when zoomed out and they're barely visible
-    if (!isBold && actualGridSize < 10) {
-      continue;
-    }
-
-    const { position, lineWidth } = snap(x, isBold ? 4 : 1);
+  if (drawRegular) {
+    const lineWidth = regularStyle.lineWidth;
     context.lineWidth = lineWidth;
-    const lineDash = [lineWidth * 3, spaceWidth + (lineWidth + spaceWidth)];
-
+    context.setLineDash([lineWidth * 3, spaceWidth + (lineWidth + spaceWidth)]);
+    context.strokeStyle = GridLineColor[theme].regular;
     context.beginPath();
-    context.setLineDash(isBold ? [] : lineDash);
-    context.strokeStyle = isBold
-      ? GridLineColor[theme].bold
-      : GridLineColor[theme].regular;
-    context.moveTo(position, offsetY - gridSize);
-    context.lineTo(position, Math.ceil(offsetY + height + gridSize * 2));
+    for (let x = offsetX; x < maxX; x += gridSize) {
+      const isBold = gridStep > 1 && Math.round(x - scrollX) % boldStep === 0;
+      if (!isBold) {
+        const position = snapPos(x, regularStyle.center);
+        context.moveTo(position, vStart);
+        context.lineTo(position, vEnd);
+      }
+    }
+    for (let y = offsetY; y < maxY; y += gridSize) {
+      const isBold = gridStep > 1 && Math.round(y - scrollY) % boldStep === 0;
+      if (!isBold) {
+        const position = snapPos(y, regularStyle.center);
+        context.moveTo(hStart, position);
+        context.lineTo(hEnd, position);
+      }
+    }
     context.stroke();
   }
 
-  for (let y = offsetY; y < offsetY + height + gridSize * 2; y += gridSize) {
-    const isBold =
-      gridStep > 1 && Math.round(y - scrollY) % (gridStep * gridSize) === 0;
-    if (!isBold && actualGridSize < 10) {
-      continue;
-    }
-
-    const { position, lineWidth } = snap(y, isBold ? 4 : 1);
-    context.lineWidth = lineWidth;
-    const lineDash = [lineWidth * 3, spaceWidth + (lineWidth + spaceWidth)];
-
+  if (gridStep > 1) {
+    context.lineWidth = boldStyle.lineWidth;
+    context.setLineDash([]);
+    context.strokeStyle = GridLineColor[theme].bold;
     context.beginPath();
-    context.setLineDash(isBold ? [] : lineDash);
-    context.strokeStyle = isBold
-      ? GridLineColor[theme].bold
-      : GridLineColor[theme].regular;
-    context.moveTo(offsetX - gridSize, position);
-    context.lineTo(Math.ceil(offsetX + width + gridSize * 2), position);
+    for (let x = offsetX; x < maxX; x += gridSize) {
+      if (Math.round(x - scrollX) % boldStep === 0) {
+        const position = snapPos(x, boldStyle.center);
+        context.moveTo(position, vStart);
+        context.lineTo(position, vEnd);
+      }
+    }
+    for (let y = offsetY; y < maxY; y += gridSize) {
+      if (Math.round(y - scrollY) % boldStep === 0) {
+        const position = snapPos(y, boldStyle.center);
+        context.moveTo(hStart, position);
+        context.lineTo(hEnd, position);
+      }
+    }
     context.stroke();
   }
+
   context.restore();
 };
 
@@ -465,25 +478,38 @@ const prepareStaticScene = ({
     context.clip();
   }
 
+  const baseTransform =
+    typeof context.getTransform === "function"
+      ? context.getTransform()
+      : undefined;
+  const effectiveRenderConfig =
+    baseTransform && typeof baseTransform.a === "number"
+      ? { ...renderConfig, baseTransform }
+      : renderConfig;
+
   const groupsToBeAddedToFrame = new Set<string>();
 
-  visibleElements.forEach((element) => {
-    if (
-      element.groupIds.length > 0 &&
-      appState.frameToHighlight &&
-      appState.selectedElementIds[element.id] &&
-      (elementOverlapsWithFrame(
-        element,
-        appState.frameToHighlight,
-        elementsMap,
-      ) ||
-        element.groupIds.find((groupId) => groupsToBeAddedToFrame.has(groupId)))
-    ) {
-      element.groupIds.forEach((groupId) =>
-        groupsToBeAddedToFrame.add(groupId),
-      );
-    }
-  });
+  if (appState.frameToHighlight) {
+    visibleElements.forEach((element) => {
+      if (
+        element.groupIds.length > 0 &&
+        appState.frameToHighlight &&
+        appState.selectedElementIds[element.id] &&
+        (elementOverlapsWithFrame(
+          element,
+          appState.frameToHighlight,
+          elementsMap,
+        ) ||
+          element.groupIds.find((groupId) =>
+            groupsToBeAddedToFrame.has(groupId),
+          ))
+      ) {
+        element.groupIds.forEach((groupId) =>
+          groupsToBeAddedToFrame.add(groupId),
+        );
+      }
+    });
+  }
 
   const inFrameGroupsMap = new Map<string, boolean>();
 
@@ -491,7 +517,7 @@ const prepareStaticScene = ({
     resolveElementRenderState(
       element,
       elementsMap,
-      renderConfig,
+      effectiveRenderConfig,
       allElementsMap,
     );
 
@@ -529,12 +555,24 @@ const prepareStaticScene = ({
         inFrameGroupsMap,
       )
     ) {
-      frameClip(frame, context, renderConfig, appState);
+      frameClip(frame, context, effectiveRenderConfig, appState);
     }
   };
 
+  let hasIframeLikeElements = false;
+  for (let i = 0; i < visibleElements.length; i++) {
+    if (isIframeLikeElement(visibleElements[i])) {
+      hasIframeLikeElements = true;
+      break;
+    }
+  }
+
+  const contentElements = hasIframeLikeElements
+    ? visibleElements.filter((el) => !isIframeLikeElement(el))
+    : visibleElements;
+
   const content: StaticSceneLayer = {
-    elements: visibleElements.filter((el) => !isIframeLikeElement(el)),
+    elements: contentElements,
     draw: (element) => {
       try {
         if (
@@ -542,22 +580,56 @@ const prepareStaticScene = ({
           element.containerId &&
           elementsMap.has(element.containerId)
         ) {
-          // will be rendered with the container
           return;
         }
 
-        const boundTextElement = getBoundTextElement(element, elementsMap);
+        const boundTextElement = element.boundElements?.length
+          ? getBoundTextElement(element, elementsMap)
+          : null;
 
         const renderState = getRenderState(element);
-        withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
+        const mayClipToFrame =
+          (element.frameId !== null || !!appState.frameToHighlight?.id) &&
+          appState.frameRendering.enabled &&
+          appState.frameRendering.clip;
+
+        if (mayClipToFrame) {
+          context.save();
+          try {
+            clipElementToFrame(element, renderState);
+            renderElement(
+              element,
+              elementsMap,
+              allElementsMap,
+              rc,
+              context,
+              effectiveRenderConfig,
+              appState,
+              renderState,
+            );
+
+            if (boundTextElement) {
+              renderElement(
+                boundTextElement,
+                elementsMap,
+                allElementsMap,
+                rc,
+                context,
+                effectiveRenderConfig,
+                appState,
+              );
+            }
+          } finally {
+            context.restore();
+          }
+        } else {
           renderElement(
             element,
             elementsMap,
             allElementsMap,
             rc,
             context,
-            renderConfig,
+            effectiveRenderConfig,
             appState,
             renderState,
           );
@@ -569,13 +641,17 @@ const prepareStaticScene = ({
               allElementsMap,
               rc,
               context,
-              renderConfig,
+              effectiveRenderConfig,
               appState,
             );
           }
-        });
+        }
 
-        if (!isExporting && renderConfig.renderLinks !== false) {
+        if (
+          element.link &&
+          !isExporting &&
+          renderConfig.renderLinks !== false
+        ) {
           renderLinkIcon(
             element,
             context,
@@ -587,14 +663,25 @@ const prepareStaticScene = ({
           );
         }
       } catch (error: any) {
+        if (baseTransform) {
+          context.setTransform(
+            baseTransform.a,
+            baseTransform.b,
+            baseTransform.c,
+            baseTransform.d,
+            baseTransform.e,
+            baseTransform.f,
+          );
+        }
         logElementRenderError(error, element);
       }
     },
   };
 
-  // render embeddables on top
   const embeds: StaticSceneLayer = {
-    elements: visibleElements.filter(isIframeLikeElement),
+    elements: hasIframeLikeElements
+      ? visibleElements.filter(isIframeLikeElement)
+      : [],
     draw: (element) => {
       try {
         const renderState = getRenderState(element);

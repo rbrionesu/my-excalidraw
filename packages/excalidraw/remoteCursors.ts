@@ -39,6 +39,11 @@ export type CollaboratorPointerUpdate = {
   withScene?: boolean;
 };
 
+const EMPTY_CURSOR_FRAME = {
+  cursors: new Map<SocketId, RemoteCursorState>(),
+  moving: false,
+};
+
 export type RemoteCursorState = {
   x: number;
   y: number;
@@ -936,6 +941,9 @@ export class RemoteCursors {
    * keep requesting frames.
    */
   frame(now = performance.now(), zoom = 1) {
+    if (this.timelines.size === 0) {
+      return EMPTY_CURSOR_FRAME;
+    }
     const cursors = new Map<SocketId, RemoteCursorState>();
     let moving = false;
 

@@ -631,6 +631,9 @@ export class RemoteTransforms {
    * its way to how the step has it.
    */
   show(now: number, elements: ElementsMap): ShownElements {
+    if (this.entries.size === 0) {
+      return NOTHING_SHOWN;
+    }
     let offsets: Map<ExcalidrawElement["id"], { x: number; y: number }> | null =
       null;
     let reshaped: Map<ExcalidrawElement["id"], ExcalidrawElement> | null = null;

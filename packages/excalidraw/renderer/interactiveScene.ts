@@ -1683,22 +1683,11 @@ const _renderInteractiveScene = ({
   context.save();
   context.scale(appState.zoom.value, appState.zoom.value);
 
-  let editingLinearElement: NonDeleted<ExcalidrawLinearElement> | undefined =
-    undefined;
-
-  visibleElements.forEach((element) => {
-    // Getting the element using LinearElementEditor during collab mismatches version - being one head of visible elements due to
-    // ShapeCache returns empty hence making sure that we get the
-    // correct element from visible elements
-    if (
-      appState.selectedLinearElement?.isEditing &&
-      appState.selectedLinearElement.elementId === element.id
-    ) {
-      if (element) {
-        editingLinearElement = element as NonDeleted<ExcalidrawLinearElement>;
-      }
-    }
-  });
+  const editingLinearElement = appState.selectedLinearElement?.isEditing
+    ? (elementsMap.get(appState.selectedLinearElement.elementId) as
+        | NonDeleted<ExcalidrawLinearElement>
+        | undefined)
+    : undefined;
 
   if (editingLinearElement) {
     renderLinearPointHandles(
@@ -1905,36 +1894,61 @@ const _renderInteractiveScene = ({
     const groupSelectionColor = getThemedColor("#000", appState.theme);
 
     if (showBoundingBox) {
-      // Optimisation for finding quickly relevant element ids
-      const locallySelectedIds = arrayToMap(selectedElements);
-
       const selections: ElementSelectionBorder[] = [];
-      // an outline goes with its element while that glides
       const glides = app.remoteTransforms.show(now, elementsMap);
+      const hasRemoteSelections =
+        renderConfig.remoteSelectedElementIds.size > 0;
+      const candidateElements: NonDeletedExcalidrawElement[] = [];
 
-      for (const element of elementsMap.values()) {
+      if (hasRemoteSelections) {
+        const seen = new Set<string>();
+        for (let i = 0; i < selectedElements.length; i++) {
+          const element = selectedElements[i];
+          if (elementsMap.has(element.id)) {
+            seen.add(element.id);
+            candidateElements.push(element);
+          }
+        }
+        for (const id of renderConfig.remoteSelectedElementIds.keys()) {
+          if (!seen.has(id)) {
+            const element = elementsMap.get(id);
+            if (element) {
+              candidateElements.push(element);
+            }
+          }
+        }
+      } else {
+        for (let i = 0; i < selectedElements.length; i++) {
+          const element = selectedElements[i];
+          if (elementsMap.has(element.id)) {
+            candidateElements.push(element);
+          }
+        }
+      }
+
+      const locallySelectedIds = hasRemoteSelections
+        ? arrayToMap(selectedElements)
+        : null;
+
+      for (let i = 0; i < candidateElements.length; i++) {
+        const element = candidateElements[i];
         const selectionColors = [];
-        const remoteClients = renderConfig.remoteSelectedElementIds.get(
-          element.id,
-        );
+        const remoteClients = hasRemoteSelections
+          ? renderConfig.remoteSelectedElementIds.get(element.id)
+          : undefined;
         if (
           !(
-            // Elbow arrow elements cannot be selected when bound on either end
-            (
-              isSingleLinearElementSelected &&
-              isElbowArrow(element) &&
-              (element.startBinding || element.endBinding)
-            )
+            isSingleLinearElementSelected &&
+            isElbowArrow(element) &&
+            (element.startBinding || element.endBinding)
           )
         ) {
-          // local user
           if (
-            locallySelectedIds.has(element.id) &&
+            (!locallySelectedIds || locallySelectedIds.has(element.id)) &&
             !isSelectedViaGroup(appState, element)
           ) {
             selectionColors.push(selectionColor);
           }
-          // remote users
           if (remoteClients) {
             selectionColors.push(
               ...remoteClients.map((socketId) => {

@@ -166,7 +166,11 @@ export type ElementRenderState = Readonly<{
   offset: RenderPositionOffset;
 }>;
 
-/** Resolve visual state at the drawing boundary, preserving document cache keys. */
+const DEFAULT_ELEMENT_RENDER_STATE: ElementRenderState = Object.freeze({
+  opacity: 1,
+  offset: ZERO_RENDER_OFFSET,
+});
+
 export const resolveElementRenderState = (
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
@@ -183,6 +187,20 @@ export const resolveElementRenderState = (
     elementsPendingErasure,
     pendingFlowchartNodes,
   } = renderConfig;
+  if (
+    element.frameId === null &&
+    (!elementRenderOverrides || elementRenderOverrides.size === 0) &&
+    elementsPendingErasure.size === 0 &&
+    (!pendingFlowchartNodes || pendingFlowchartNodes.length === 0)
+  ) {
+    if (element.opacity === 100) {
+      return DEFAULT_ELEMENT_RENDER_STATE;
+    }
+    return {
+      opacity: clamp(element.opacity, 0, 100) / 100,
+      offset: ZERO_RENDER_OFFSET,
+    };
+  }
   const override = elementRenderOverrides?.get(element.id);
   const containingFrame = getContainingFrame(element, elementsMap);
   const frameOpacity = containingFrame
@@ -193,7 +211,6 @@ export const resolveElementRenderState = (
         100,
       )
     : 100;
-  // Frame and element alpha multiply (50% each produces 25%).
   let opacity =
     (frameOpacity * clamp(override?.opacity ?? element.opacity, 0, 100)) /
     10000;
@@ -217,41 +234,34 @@ const cappedElementCanvasSize = (
   element: NonDeletedExcalidrawElement,
   elementsMap: ElementsMap,
   zoom: Zoom,
-  /** backing-store scale, see StaticCanvasRenderConfig["scale"] */
   deviceScale: number,
+  absoluteCoords?: readonly [number, number, number, number, number, number],
 ): {
   width: number;
   height: number;
   scale: number;
 } => {
-  // these limits are ballpark, they depend on specific browsers and device.
-  // We've chosen lower limits to be safe. We might want to change these limits
-  // based on browser/device type, if we get reports of low quality rendering
-  // on zoom.
-  //
-  // ~ safari mobile canvas area limit
   const AREA_LIMIT = 16777216;
-  // ~ safari width/height limit based on developer.mozilla.org.
   const WIDTH_HEIGHT_LIMIT = 32767;
 
   const padding = getCanvasPadding(element);
 
-  const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
-  const elementWidth =
-    isLinearElement(element) || isFreeDrawElement(element)
-      ? distance(x1, x2)
-      : element.width;
-  const elementHeight =
-    isLinearElement(element) || isFreeDrawElement(element)
-      ? distance(y1, y2)
-      : element.height;
+  const isLinearOrFreedraw =
+    isLinearElement(element) || isFreeDrawElement(element);
+  let elementWidth = element.width;
+  let elementHeight = element.height;
+  if (isLinearOrFreedraw) {
+    const [x1, y1, x2, y2] =
+      absoluteCoords ?? getElementAbsoluteCoords(element, elementsMap);
+    elementWidth = distance(x1, x2);
+    elementHeight = distance(y1, y2);
+  }
 
   let width = elementWidth * deviceScale + padding * 2;
   let height = elementHeight * deviceScale + padding * 2;
 
   let scale: number = zoom.value;
 
-  // rescale to ensure width and height is within limits
   if (
     width * scale > WIDTH_HEIGHT_LIMIT ||
     height * scale > WIDTH_HEIGHT_LIMIT
@@ -259,7 +269,6 @@ const cappedElementCanvasSize = (
     scale = Math.min(WIDTH_HEIGHT_LIMIT / width, WIDTH_HEIGHT_LIMIT / height);
   }
 
-  // rescale to ensure canvas area is within limits
   if (width * height * scale * scale > AREA_LIMIT) {
     scale = Math.sqrt(AREA_LIMIT / (width * height));
   }
@@ -276,22 +285,31 @@ const generateElementCanvas = (
   zoom: Zoom,
   renderConfig: StaticCanvasRenderConfig,
   appState: Pick<ElementsState, "theme">,
+  containingFrameOpacity?: number,
+  loadedImage?: ExcalidrawElementWithCanvas["image"],
 ): ExcalidrawElementWithCanvas | null => {
   const environment = getRenderEnvironment(renderConfig.renderEnvironment);
-  const canvas = environment.createCanvas();
-  const context = canvas.getContext("2d")!;
   const padding = getCanvasPadding(element);
+  const isLinearOrFreedraw =
+    isLinearElement(element) || isFreeDrawElement(element);
+  const absoluteCoords = isLinearOrFreedraw
+    ? getElementAbsoluteCoords(element, elementsMap)
+    : undefined;
 
   const { width, height, scale } = cappedElementCanvasSize(
     element,
     elementsMap,
     zoom,
     renderConfig.scale,
+    absoluteCoords,
   );
 
   if (!width || !height) {
     return null;
   }
+
+  const canvas = environment.createCanvas();
+  const context = canvas.getContext("2d")!;
 
   canvas.width = width;
   canvas.height = height;
@@ -299,8 +317,8 @@ const generateElementCanvas = (
   let canvasOffsetX = -100;
   let canvasOffsetY = 0;
 
-  if (isLinearElement(element) || isFreeDrawElement(element)) {
-    const [x1, y1] = getElementAbsoluteCoords(element, elementsMap);
+  if (isLinearOrFreedraw) {
+    const [x1, y1] = absoluteCoords!;
 
     canvasOffsetX =
       element.x > x1 ? distance(element.x, x1) * renderConfig.scale * scale : 0;
@@ -315,7 +333,14 @@ const generateElementCanvas = (
   context.translate(padding * scale, padding * scale);
   context.scale(renderConfig.scale * scale, renderConfig.scale * scale);
 
-  const rc = rough.canvas(canvas);
+  const needsRoughCanvas =
+    element.type !== "text" &&
+    element.type !== "image" &&
+    element.type !== "stickynote" &&
+    element.type !== "freedraw";
+  const rc = needsRoughCanvas
+    ? rough.canvas(canvas)
+    : (null as unknown as RoughCanvas);
 
   drawElementOnCanvas(element, rc, context, renderConfig);
 
@@ -332,9 +357,13 @@ const generateElementCanvas = (
     canvasOffsetX,
     canvasOffsetY,
     containingFrameOpacity:
-      getContainingFrame(element, elementsMap)?.opacity || 100,
+      containingFrameOpacity ??
+      (getContainingFrame(element, elementsMap)?.opacity || 100),
     imageCrop: isImageElement(element) ? element.crop : null,
-    image: getLoadedImage(element, renderConfig),
+    image:
+      loadedImage !== undefined
+        ? loadedImage
+        : getLoadedImage(element, renderConfig),
   };
 };
 
@@ -750,7 +779,10 @@ const generateElementWithCanvas = (
   const imageCrop = isImageElement(element) ? element.crop : null;
 
   const containingFrameOpacity =
-    getContainingFrame(element, elementsMap)?.opacity || 100;
+    element.frameId === null
+      ? 100
+      : getContainingFrame(element, elementsMap)?.opacity || 100;
+  const loadedImage = getLoadedImage(element, renderConfig);
 
   if (
     !prevElementWithCanvas ||
@@ -760,9 +792,7 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.environment !== renderEnvironment ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
-    // a placeholder whose image has loaded since, whichever object it was
-    // drawn for (a moved copy inherits the bitmap)
-    prevElementWithCanvas.image !== getLoadedImage(element, renderConfig)
+    prevElementWithCanvas.image !== loadedImage
   ) {
     const elementWithCanvas = generateElementCanvas(
       element,
@@ -770,6 +800,8 @@ const generateElementWithCanvas = (
       zoom,
       renderConfig,
       appState,
+      containingFrameOpacity,
+      loadedImage,
     );
 
     if (!elementWithCanvas) {
@@ -827,12 +859,100 @@ const drawElementFromCanvas = (
   positionOffset: RenderPositionOffset,
 ) => {
   const element = elementWithCanvas.element;
-  // the backing-store scale the cached bitmap was generated with
-  // (`generateElementCanvas`); the blit's size math needs the same one, so it
-  // is the render config's, not the owner window's
   const devicePixelRatio = renderConfig.scale;
   const padding = getCanvasPadding(element);
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, allElementsMap);
+
+  const baseTransform = renderConfig.baseTransform;
+  const hasNonUnitScale =
+    "scale" in element &&
+    !isPendingImageElement(element, renderConfig) &&
+    (element.scale[0] !== 1 || element.scale[1] !== 1);
+  const boundTextElement =
+    isArrowElement(element) && element.boundElements?.length
+      ? getBoundTextElement(element, allElementsMap)
+      : null;
+
+  if (
+    baseTransform &&
+    element.angle === 0 &&
+    !hasNonUnitScale &&
+    !boundTextElement &&
+    import.meta.env.VITE_APP_DEBUG_ENABLE_TEXT_CONTAINER_BOUNDING_BOX !== "true"
+  ) {
+    const a = baseTransform.a / devicePixelRatio;
+    const b = baseTransform.b / devicePixelRatio;
+    const c = baseTransform.c / devicePixelRatio;
+    const d = baseTransform.d / devicePixelRatio;
+    const e = baseTransform.e;
+    const f = baseTransform.f;
+    const drawWidth = elementWithCanvas.canvas!.width / elementWithCanvas.scale;
+    const drawHeight =
+      elementWithCanvas.canvas!.height / elementWithCanvas.scale;
+
+    if (canSnapElement(element, appState)) {
+      const container =
+        isTextElement(element) && element.containerId
+          ? getContainerElement(element, allElementsMap)
+          : null;
+      const anchor = container && !container.angle ? container : element;
+      const anchorCoords =
+        anchor === element
+          ? null
+          : getElementAbsoluteCoords(anchor, allElementsMap);
+      const anchorSceneX = anchorCoords?.[0] ?? x1;
+      const anchorSceneY = anchorCoords?.[1] ?? y1;
+      const anchorPadding =
+        anchor === element ? padding : getCanvasPadding(anchor);
+      const anchorX =
+        (anchorSceneX + positionOffset.x + appState.scrollX) *
+          devicePixelRatio -
+        anchorPadding;
+      const anchorY =
+        (anchorSceneY + positionOffset.y + appState.scrollY) *
+          devicePixelRatio -
+        anchorPadding;
+      const dx =
+        (x1 - anchorSceneX) * devicePixelRatio + anchorPadding - padding;
+      const dy =
+        (y1 - anchorSceneY) * devicePixelRatio + anchorPadding - padding;
+      context.setTransform(
+        a,
+        b,
+        c,
+        d,
+        Math.round(a * anchorX + c * anchorY + e) +
+          Math.round(a * dx + c * dy + SNAP_TIE_BIAS),
+        Math.round(b * anchorX + d * anchorY + f) +
+          Math.round(b * dx + d * dy + SNAP_TIE_BIAS),
+      );
+      context.drawImage(elementWithCanvas.canvas!, 0, 0, drawWidth, drawHeight);
+    } else {
+      const drawX =
+        (x1 + positionOffset.x + appState.scrollX) * devicePixelRatio - padding;
+      const drawY =
+        (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
+      context.setTransform(a, b, c, d, e, f);
+      context.drawImage(
+        elementWithCanvas.canvas!,
+        drawX,
+        drawY,
+        drawWidth,
+        drawHeight,
+      );
+    }
+
+    context.setTransform(
+      baseTransform.a,
+      baseTransform.b,
+      baseTransform.c,
+      baseTransform.d,
+      baseTransform.e,
+      baseTransform.f,
+    );
+    return;
+  }
+
   const cx =
     ((x1 + x2) / 2 + positionOffset.x + appState.scrollX) * devicePixelRatio;
   const cy =
@@ -840,8 +960,6 @@ const drawElementFromCanvas = (
 
   withSavedContext(context, () => {
     context.scale(1 / devicePixelRatio, 1 / devicePixelRatio);
-
-    const boundTextElement = getBoundTextElement(element, allElementsMap);
 
     if (isArrowElement(element) && boundTextElement) {
       // punch the label "hole" by clipping the arrow's blit out of the label
@@ -1087,16 +1205,37 @@ export const renderElement = (
     !appState.selectedElementIds[element.id] &&
     !appState.hoveredElementIds[element.id];
 
-  context.save();
-  context.globalAlpha =
+  const nextAlpha =
     renderState.opacity *
     (reduceAlphaForSelection ? DEFAULT_REDUCED_GLOBAL_ALPHA : 1);
-  // Cached bitmaps apply the offset before pixel snapping. Moving it into
-  // the canvas transform first loses precision at half-device-pixel ties.
-  if (
+  const needsOffsetTranslate =
     (renderConfig.isExporting || isFrameLikeElement(element)) &&
-    (renderState.offset.x || renderState.offset.y)
-  ) {
+    (renderState.offset.x !== 0 || renderState.offset.y !== 0);
+  const canSkipSaveRestore =
+    nextAlpha === 1 &&
+    !needsOffsetTranslate &&
+    !renderConfig.isExporting &&
+    !isFrameLikeElement(element) &&
+    element.type !== "selection" &&
+    element.id !== appState.croppingElementId;
+
+  if (canSkipSaveRestore) {
+    drawElement(
+      element,
+      elementsMap,
+      allElementsMap,
+      rc,
+      context,
+      renderConfig,
+      appState,
+      renderState,
+    );
+    return;
+  }
+
+  context.save();
+  context.globalAlpha = nextAlpha;
+  if (needsOffsetTranslate) {
     context.translate(renderState.offset.x, renderState.offset.y);
   }
   try {
@@ -1322,17 +1461,8 @@ const drawElement = (
         }
 
         const currentImageSmoothingStatus = context.imageSmoothingEnabled;
-
-        // see `canSnapElement` for why not during zoom gestures or at
-        // other angles
-        if (canSnapElement(element, appState)) {
-          // Disabling smoothing makes output much sharper, especially for
-          // text. Unless for non-right angles, where the aliasing is really
-          // terrible on Chromium.
-          //
-          // Note that `context.imageSmoothingQuality="high"` has almost
-          // zero effect.
-          //
+        const shouldDisableSmoothing = canSnapElement(element, appState);
+        if (shouldDisableSmoothing && currentImageSmoothingStatus) {
           context.imageSmoothingEnabled = false;
         }
 
@@ -1353,10 +1483,6 @@ const drawElement = (
             : null;
 
         if (uncroppedElementCanvas) {
-          // the crop editor shows the uncropped image, faded outside the
-          // crop: one bitmap, so cropping moves only the crop's edges over it
-          // (the cropped image's own bitmap snaps to whole pixels by its own
-          // corner, shifting the image by a pixel as that corner moves)
           withSavedContext(context, () => {
             context.globalAlpha = 0.1;
             drawElementFromCanvas(
@@ -1365,7 +1491,6 @@ const drawElement = (
               renderConfig,
               appState,
               allElementsMap,
-              // The crop editor's uncropped preview stays at document coordinates.
               ZERO_RENDER_OFFSET,
             );
           });
@@ -1375,7 +1500,6 @@ const drawElement = (
             allElementsMap,
           );
           withSavedContext(context, () => {
-            // (built in the element's rotated box: save/restore leaves the path)
             context.save();
             context.translate(
               (x1 + x2) / 2 + renderState.offset.x + appState.scrollX,
@@ -1406,8 +1530,9 @@ const drawElement = (
           );
         }
 
-        // reset
-        context.imageSmoothingEnabled = currentImageSmoothingStatus;
+        if (shouldDisableSmoothing && currentImageSmoothingStatus) {
+          context.imageSmoothingEnabled = true;
+        }
       }
       break;
     }

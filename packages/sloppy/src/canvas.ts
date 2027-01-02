@@ -7,14 +7,15 @@ import type { Config, Options, ResolvedOptions, Drawable, OpSet } from "./core";
 import type { Point } from "./geometry";
 
 export class RoughCanvas {
-  private gen: RoughGenerator;
+  private gen: RoughGenerator | undefined;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private config?: Config;
 
   constructor(canvas: HTMLCanvasElement, config?: Config) {
     this.canvas = canvas;
     this.ctx = this.canvas.getContext("2d")!;
-    this.gen = new RoughGenerator(config);
+    this.config = config;
   }
 
   draw(drawable: Drawable): void {
@@ -118,11 +119,14 @@ export class RoughCanvas {
   }
 
   get generator(): RoughGenerator {
+    if (!this.gen) {
+      this.gen = new RoughGenerator(this.config);
+    }
     return this.gen;
   }
 
   getDefaultOptions(): ResolvedOptions {
-    return this.gen.defaultOptions;
+    return this.generator.defaultOptions;
   }
 
   line(
@@ -132,7 +136,7 @@ export class RoughCanvas {
     y2: number,
     options?: Options,
   ): Drawable {
-    const d = this.gen.line(x1, y1, x2, y2, options);
+    const d = this.generator.line(x1, y1, x2, y2, options);
     this.draw(d);
     return d;
   }
@@ -144,7 +148,7 @@ export class RoughCanvas {
     height: number,
     options?: Options,
   ): Drawable {
-    const d = this.gen.rectangle(x, y, width, height, options);
+    const d = this.generator.rectangle(x, y, width, height, options);
     this.draw(d);
     return d;
   }
@@ -156,25 +160,25 @@ export class RoughCanvas {
     height: number,
     options?: Options,
   ): Drawable {
-    const d = this.gen.ellipse(x, y, width, height, options);
+    const d = this.generator.ellipse(x, y, width, height, options);
     this.draw(d);
     return d;
   }
 
   circle(x: number, y: number, diameter: number, options?: Options): Drawable {
-    const d = this.gen.circle(x, y, diameter, options);
+    const d = this.generator.circle(x, y, diameter, options);
     this.draw(d);
     return d;
   }
 
   linearPath(points: Point[], options?: Options): Drawable {
-    const d = this.gen.linearPath(points, options);
+    const d = this.generator.linearPath(points, options);
     this.draw(d);
     return d;
   }
 
   polygon(points: Point[], options?: Options): Drawable {
-    const d = this.gen.polygon(points, options);
+    const d = this.generator.polygon(points, options);
     this.draw(d);
     return d;
   }
@@ -188,19 +192,27 @@ export class RoughCanvas {
     sweep: number,
     options?: Options,
   ): Drawable {
-    const d = this.gen.ellipseArc(x, y, width, height, start, sweep, options);
+    const d = this.generator.ellipseArc(
+      x,
+      y,
+      width,
+      height,
+      start,
+      sweep,
+      options,
+    );
     this.draw(d);
     return d;
   }
 
   curve(points: Point[], options?: Options): Drawable {
-    const d = this.gen.curve(points, options);
+    const d = this.generator.curve(points, options);
     this.draw(d);
     return d;
   }
 
   path(d: string, options?: Options): Drawable {
-    const drawing = this.gen.path(d, options);
+    const drawing = this.generator.path(d, options);
     this.draw(drawing);
     return drawing;
   }

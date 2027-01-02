@@ -369,13 +369,7 @@ export const getVisibleGaps = (
       const [, startMinY, startMaxX, startMaxY] = startBounds;
       const [endMinX, endMinY, , endMaxY] = endBounds;
 
-      if (
-        startMaxX < endMinX &&
-        rangesOverlap(
-          rangeInclusive(startMinY, startMaxY),
-          rangeInclusive(endMinY, endMaxY),
-        )
-      ) {
+      if (startMaxX < endMinX && startMinY <= endMaxY && endMinY <= startMaxY) {
         horizontalGaps.push({
           startBounds,
           endBounds,
@@ -385,10 +379,10 @@ export const getVisibleGaps = (
           ],
           endSide: [pointFrom(endMinX, endMinY), pointFrom(endMinX, endMaxY)],
           length: endMinX - startMaxX,
-          overlap: rangeIntersection(
-            rangeInclusive(startMinY, startMaxY),
-            rangeInclusive(endMinY, endMaxY),
-          )!,
+          overlap: rangeInclusive(
+            Math.max(startMinY, endMinY),
+            Math.min(startMaxY, endMaxY),
+          ),
         });
       }
     }
@@ -412,13 +406,7 @@ export const getVisibleGaps = (
       const [startMinX, , startMaxX, startMaxY] = startBounds;
       const [endMinX, endMinY, endMaxX] = endBounds;
 
-      if (
-        startMaxY < endMinY &&
-        rangesOverlap(
-          rangeInclusive(startMinX, startMaxX),
-          rangeInclusive(endMinX, endMaxX),
-        )
-      ) {
+      if (startMaxY < endMinY && startMinX <= endMaxX && endMinX <= startMaxX) {
         verticalGaps.push({
           startBounds,
           endBounds,
@@ -428,10 +416,10 @@ export const getVisibleGaps = (
           ],
           endSide: [pointFrom(endMinX, endMinY), pointFrom(endMaxX, endMinY)],
           length: endMinY - startMaxY,
-          overlap: rangeIntersection(
-            rangeInclusive(startMinX, startMaxX),
-            rangeInclusive(endMinX, endMaxX),
-          )!,
+          overlap: rangeInclusive(
+            Math.max(startMinX, endMinX),
+            Math.min(startMaxX, endMaxX),
+          ),
         });
       }
     }

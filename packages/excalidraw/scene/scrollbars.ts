@@ -11,7 +11,32 @@ export const SCROLLBAR_MARGIN = 4;
 export const SCROLLBAR_WIDTH = 6;
 export const SCROLLBAR_COLOR = "rgba(0,0,0,0.3)";
 
-// The scrollbar represents where the viewport is in relationship to the scene
+const commonBoundsCache = new WeakMap<
+  RenderableElementsMap,
+  readonly [number, number, number, number]
+>();
+
+let cachedSafeAreaViewportWidth = -1;
+let cachedSafeAreaViewportHeight = -1;
+let cachedSafeArea = { top: 0, bottom: 0, left: 0, right: 0 };
+
+const getCachedSafeArea = (viewportWidth: number, viewportHeight: number) => {
+  if (
+    viewportWidth !== cachedSafeAreaViewportWidth ||
+    viewportHeight !== cachedSafeAreaViewportHeight
+  ) {
+    cachedSafeAreaViewportWidth = viewportWidth;
+    cachedSafeAreaViewportHeight = viewportHeight;
+    cachedSafeArea = {
+      top: parseInt(getGlobalCSSVariable("sat")) || 0,
+      bottom: parseInt(getGlobalCSSVariable("sab")) || 0,
+      left: parseInt(getGlobalCSSVariable("sal")) || 0,
+      right: parseInt(getGlobalCSSVariable("sar")) || 0,
+    };
+  }
+  return cachedSafeArea;
+};
+
 export const getScrollBars = (
   elements: RenderableElementsMap,
   viewportWidth: number,
@@ -24,20 +49,17 @@ export const getScrollBars = (
       vertical: null,
     };
   }
-  // This is the bounding box of all the elements
-  const [elementsMinX, elementsMinY, elementsMaxX, elementsMaxY] =
-    getCommonBounds(elements);
+  let commonBounds = commonBoundsCache.get(elements);
+  if (!commonBounds) {
+    commonBounds = getCommonBounds(elements);
+    commonBoundsCache.set(elements, commonBounds);
+  }
+  const [elementsMinX, elementsMinY, elementsMaxX, elementsMaxY] = commonBounds;
 
-  // Apply zoom
   const viewportWidthWithZoom = viewportWidth / appState.zoom.value;
   const viewportHeightWithZoom = viewportHeight / appState.zoom.value;
 
-  const safeArea = {
-    top: parseInt(getGlobalCSSVariable("sat")) || 0,
-    bottom: parseInt(getGlobalCSSVariable("sab")) || 0,
-    left: parseInt(getGlobalCSSVariable("sal")) || 0,
-    right: parseInt(getGlobalCSSVariable("sar")) || 0,
-  };
+  const safeArea = getCachedSafeArea(viewportWidth, viewportHeight);
 
   const isRTL = getLanguage().rtl;
 

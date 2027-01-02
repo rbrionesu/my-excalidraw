@@ -28,6 +28,9 @@ import type {
 } from "../../types";
 import type { DOMAttributes } from "react";
 
+const EMPTY_REMOTE_SELECTED_ELEMENT_IDS: InteractiveCanvasRenderConfig["remoteSelectedElementIds"] =
+  new Map();
+
 type InteractiveCanvasProps = {
   containerRef: React.RefObject<HTMLDivElement | null>;
   canvas: HTMLCanvasElement | null;
@@ -152,27 +155,47 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
     };
   }, [app, animationKey]);
 
+  const selectionColorRef = useRef<{
+    theme: InteractiveCanvasAppState["theme"] | null;
+    container: HTMLElement | null | undefined;
+    color: string;
+  }>({ theme: null, container: undefined, color: "" });
+
   useEffect(() => {
     if (!isComponentMounted.current) {
       isComponentMounted.current = true;
       return;
     }
 
-    const remoteSelectedElementIds: InteractiveCanvasRenderConfig["remoteSelectedElementIds"] =
-      new Map();
-
-    props.appState.collaborators.forEach((user, socketId) => {
-      if (user.selectedElementIds) {
-        for (const id of Object.keys(user.selectedElementIds)) {
-          if (!remoteSelectedElementIds.has(id)) {
-            remoteSelectedElementIds.set(id, []);
+    let remoteSelectedElementIds: InteractiveCanvasRenderConfig["remoteSelectedElementIds"];
+    if (props.appState.collaborators.size === 0) {
+      remoteSelectedElementIds = EMPTY_REMOTE_SELECTED_ELEMENT_IDS;
+    } else {
+      remoteSelectedElementIds = new Map();
+      props.appState.collaborators.forEach((user, socketId) => {
+        if (user.selectedElementIds) {
+          for (const id of Object.keys(user.selectedElementIds)) {
+            if (!remoteSelectedElementIds.has(id)) {
+              remoteSelectedElementIds.set(id, []);
+            }
+            remoteSelectedElementIds.get(id)!.push(socketId);
           }
-          remoteSelectedElementIds.get(id)!.push(socketId);
         }
-      }
-    });
+      });
+    }
 
-    const selectionColor = getSelectionColor(props.containerRef?.current);
+    const container = props.containerRef?.current;
+    if (
+      selectionColorRef.current.theme !== props.appState.theme ||
+      selectionColorRef.current.container !== container
+    ) {
+      selectionColorRef.current = {
+        theme: props.appState.theme,
+        container,
+        color: getSelectionColor(container),
+      };
+    }
+    const selectionColor = selectionColorRef.current.color;
 
     rendererParams.current = {
       app: props.app,
