@@ -30,6 +30,11 @@ import { appJotaiStore, atom } from "../app-jotai";
 import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 
 import { boardExists, boardKey, DEFAULT_BOARD_ID, getBoardIds } from "./boards";
+import {
+  boardSearchIndex,
+  extractBoardSearchText,
+  writeBoardSearchText,
+} from "./boardSearch";
 import { FileManager } from "./FileManager";
 import { FileStatusStore } from "./fileStatusStore";
 import { updateBrowserStateVersion } from "./tabSync";
@@ -105,6 +110,8 @@ let lastSave:
     }
   | undefined;
 
+const lastSearchTextByBoard = new Map<string, string>();
+
 const saveElements = (
   elements: readonly ExcalidrawElement[],
   boardId: string,
@@ -127,6 +134,21 @@ const saveElements = (
   const json = JSON.stringify(live);
   localStorage.setItem(key, json);
   lastSave = { elements: live, versions: live.map((el) => el.version), json };
+
+  const searchText = extractBoardSearchText(live);
+  boardSearchIndex.setBoardText(boardId, searchText);
+  const searchKey = boardKey(STORAGE_KEYS.BOARD_SEARCH_TEXT, boardId);
+  if (
+    lastSearchTextByBoard.get(boardId) !== searchText ||
+    localStorage.getItem(searchKey) === null
+  ) {
+    writeBoardSearchText(localStorage, boardId, searchText);
+    if (localStorage.getItem(searchKey) === searchText) {
+      lastSearchTextByBoard.set(boardId, searchText);
+    } else {
+      lastSearchTextByBoard.delete(boardId);
+    }
+  }
 };
 
 const saveDataStateToLocalStorage = (
@@ -235,6 +257,7 @@ export class LocalData {
     this._save.cancel();
     this.saveSucceeded = true;
     lastSave = undefined;
+    lastSearchTextByBoard.clear();
     appJotaiStore.set(localStorageQuotaExceededAtom, false);
   };
 

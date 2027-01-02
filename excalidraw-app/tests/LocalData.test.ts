@@ -2,6 +2,7 @@ import {
   mutateElement,
   newElement,
   newImageElement,
+  newTextElement,
 } from "@excalidraw/element";
 import { getDefaultAppState } from "@excalidraw/excalidraw/appState";
 import { resolvablePromise } from "@excalidraw/common";
@@ -71,6 +72,40 @@ describe("Local autosave", () => {
       JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE)!),
     ).toMatchObject({ scrollX: 20 });
     expect(callback).not.toHaveBeenCalled();
+  });
+
+  it("writes board search text when text changes, skips it on pan, and ignores search index quota errors", () => {
+    const text = newTextElement({ x: 0, y: 0, text: "Initial architecture" });
+    save([text]);
+    expect(localStorage.getItem(STORAGE_KEYS.BOARD_SEARCH_TEXT)).toBe(
+      "Initial architecture",
+    );
+
+    const panWrite = vi.spyOn(localStorage, "setItem");
+    save([text], 40);
+    expect(panWrite.mock.calls.map(([key]) => key)).toEqual([
+      STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
+      STORAGE_KEYS.VERSION_DATA_STATE,
+    ]);
+    panWrite.mockRestore();
+
+    const updated = newTextElement({ x: 0, y: 0, text: "Updated roadmap" });
+    save([updated]);
+    expect(localStorage.getItem(STORAGE_KEYS.BOARD_SEARCH_TEXT)).toBe(
+      "Updated roadmap",
+    );
+
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+      if (key === STORAGE_KEYS.BOARD_SEARCH_TEXT) {
+        throw new DOMException("Full", "QuotaExceededError");
+      }
+      realSetItem(key, value);
+    });
+    const next = newTextElement({ x: 0, y: 0, text: "Quota resilient text" });
+    save([next]);
+    expect(LocalData.flushSave()).toBe(true);
+    expect(localStorage.getItem(sceneKey)).toBe(JSON.stringify([next]));
   });
 
   it("handles in-place edits, reordering, replacement and deletion", () => {
