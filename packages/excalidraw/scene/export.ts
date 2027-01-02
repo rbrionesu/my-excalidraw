@@ -60,10 +60,8 @@ import type {
 
 import { cleanAppStateForExport } from "../appState";
 import { canvasToBlob } from "../data/blob";
-import { encode, stringToBase64 } from "../data/encode";
 import { serializeAsJSON } from "../data/json";
 import { restoreAppState, restoreElements } from "../data/restore";
-import { encodePngMetadata } from "../data/image";
 import { CanvasError } from "../errors";
 
 import { Fonts, getExportFontResolvers } from "../fonts";
@@ -1141,13 +1139,9 @@ const exportToSvg = async ({
   // the tempScene hack which duplicates and regenerates ids
   if (config?.embedScene) {
     try {
+      const { encodeSvgBase64Payload } = await import("../data/encode");
       encodeSvgBase64Payload({
         metadataElement,
-        // when embedding scene, we want to embed the (restored) supplied
-        // elements which don't contain the temp frame labels. Restoring
-        // keeps the ids stable. But it also requires that the exportToSvg is
-        // being supplied with only the elements that we're exporting, and
-        // no extra.
         payload: serializeAsJSON(elements, appState, data.files || {}, "local"),
       });
     } catch (error: any) {
@@ -1293,32 +1287,7 @@ const exportToSvg = async ({
 // SVG payload encoding/decoding
 // ---------------------------------------------------------------------------
 
-export const encodeSvgBase64Payload = ({
-  payload,
-  metadataElement,
-}: {
-  payload: string;
-  metadataElement: SVGMetadataElement;
-}) => {
-  const base64 = stringToBase64(
-    JSON.stringify(encode({ text: payload })),
-    true /* is already byte string */,
-  );
-
-  const ownerDocument = metadataElement.ownerDocument;
-
-  metadataElement.appendChild(
-    createHTMLComment(ownerDocument, `payload-type:${MIME_TYPES.excalidraw}`),
-  );
-  metadataElement.appendChild(
-    createHTMLComment(ownerDocument, "payload-version:2"),
-  );
-  metadataElement.appendChild(
-    createHTMLComment(ownerDocument, "payload-start"),
-  );
-  metadataElement.appendChild(ownerDocument.createTextNode(base64));
-  metadataElement.appendChild(createHTMLComment(ownerDocument, "payload-end"));
-};
+export { encodeSvgBase64Payload } from "../data/encode";
 
 // ---------------------------------------------------------------------------
 // getCanvasSize / getExportSize
@@ -1542,6 +1511,7 @@ const exportToBlob = async (
   }
   const blob = await exportToPng(prepared, opts.config);
   if (opts.config?.embedScene) {
+    const { encodePngMetadata } = await import("../data/image");
     return encodePngMetadata({
       blob,
       metadata: serializeAsJSON(

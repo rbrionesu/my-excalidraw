@@ -6,6 +6,7 @@ import {
   base64ToString,
   byteStringToArrayBuffer,
   byteStringToString,
+  stringToBase64,
   toByteString,
 } from "./base64";
 
@@ -83,6 +84,31 @@ const getSvgBase64Payload = (svg: string): string | null => {
     return null;
   }
   return svg.slice(payloadStartIndex, endIndex).trim() || null;
+};
+
+export const encodeSvgBase64Payload = ({
+  payload,
+  metadataElement,
+}: {
+  payload: string;
+  metadataElement: SVGMetadataElement;
+}) => {
+  const base64 = stringToBase64(
+    JSON.stringify(encode({ text: payload })),
+    true,
+  );
+
+  const ownerDocument = metadataElement.ownerDocument;
+
+  metadataElement.appendChild(
+    ownerDocument.createComment(` payload-type:${MIME_TYPES.excalidraw} `),
+  );
+  metadataElement.appendChild(
+    ownerDocument.createComment(" payload-version:2 "),
+  );
+  metadataElement.appendChild(ownerDocument.createComment(" payload-start "));
+  metadataElement.appendChild(ownerDocument.createTextNode(base64));
+  metadataElement.appendChild(ownerDocument.createComment(" payload-end "));
 };
 
 export const decodeSvgBase64Payload = ({ svg }: { svg: string }) => {

@@ -37,7 +37,6 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionCopy, actionCut } from "../actions";
-import { tryParseSpreadsheet } from "../charts";
 import { parseClipboard, parseDataTransferEvent } from "../clipboard";
 import { ImageURLToFile, SVGStringToFile } from "../data/blob";
 import { t } from "../i18n";
@@ -149,7 +148,15 @@ export class AppClipboard {
 
     // ------------------- Spreadsheet -------------------
 
-    if (!isPlainPaste && data.text) {
+    if (
+      !isPlainPaste &&
+      data.text &&
+      (data.text.includes("\n") ||
+        data.text.includes("\t") ||
+        data.text.includes(",") ||
+        data.text.includes(";"))
+    ) {
+      const { tryParseSpreadsheet } = await import("../charts/charts.parse");
       const result = tryParseSpreadsheet(data.text);
       if (result.ok) {
         this.app.setState({

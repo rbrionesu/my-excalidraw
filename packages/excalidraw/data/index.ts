@@ -38,7 +38,6 @@ import {
 import { isPngSizeSupported } from "../scene/tiledPng";
 
 import { fileSave, stoppableFileSave } from "./filesystem";
-import { encodePngMetadata } from "./image";
 import { serializeAsJSON } from "./json";
 
 import type { FontResolvers } from "../fonts";
@@ -273,8 +272,7 @@ export const exportCanvas = async (
     if (!appState.exportEmbedScene) {
       return blob;
     }
-    // Don't leave this to `exportScene`, which restores the elements first.
-    // That alters the ones we can't render, such as extremely long lines.
+    const { encodePngMetadata } = await import("./image");
     return encodePngMetadata({
       blob,
       metadata: serializeAsJSON(elements, appState, files, "local"),

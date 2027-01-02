@@ -5,7 +5,6 @@ import decodePng from "png-chunks-extract";
 import { EXPORT_DATA_TYPES, MIME_TYPES } from "@excalidraw/common";
 
 import { blobToArrayBuffer } from "./arrayBuffer";
-import { encode, decode } from "./encode";
 
 // -----------------------------------------------------------------------------
 // PNG
@@ -70,6 +69,7 @@ export const encodePngMetadata = async ({
   if (!pngEnd.every((byte, i) => byte === end[i])) {
     throw new Error("Missing PNG end chunk");
   }
+  const { encode } = await import("./encode");
   const metadataChunk = tEXt.encode(
     MIME_TYPES.excalidraw,
     JSON.stringify(
@@ -105,6 +105,7 @@ export const decodePngMetadata = async (blob: Blob) => {
         }
         throw new Error("FAILED");
       }
+      const { decode } = await import("./encode");
       return decode(encodedData);
     } catch (error: any) {
       console.error(error);

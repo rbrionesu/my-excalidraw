@@ -46,7 +46,6 @@ import {
 } from "./Actions";
 import { LoadingMessage } from "./LoadingMessage";
 import { MobileMenu } from "./MobileMenu";
-import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
 import Stack from "./Stack";
 import { UserList, getUserListMinWidth } from "./UserList";
@@ -99,6 +98,10 @@ import type {
   AppClassProperties,
 } from "../types";
 import type { RegionItemSpec } from "./regions/RegionRegistry";
+
+const PasteChartDialog = React.lazy(() =>
+  import("./PasteChartDialog").then((m) => ({ default: m.PasteChartDialog })),
+);
 
 interface LayerUIProps {
   actionManager: ActionManager;
@@ -918,15 +921,17 @@ const LayerUI = ({
       {renderImageExportDialog()}
       {renderJSONExportDialog()}
       {defaultUIEnabled && appState.openDialog?.name === "charts" && (
-        <PasteChartDialog
-          data={appState.openDialog.data}
-          rawText={appState.openDialog.rawText}
-          onClose={() =>
-            setAppState({
-              openDialog: null,
-            })
-          }
-        />
+        <React.Suspense fallback={null}>
+          <PasteChartDialog
+            data={appState.openDialog.data}
+            rawText={appState.openDialog.rawText}
+            onClose={() =>
+              setAppState({
+                openDialog: null,
+              })
+            }
+          />
+        </React.Suspense>
       )}
       {editorInterface.formFactor === "phone" && (
         <MobileMenu
