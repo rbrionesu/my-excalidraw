@@ -339,6 +339,23 @@ const BoardTagsField = ({
   );
 };
 
+const ActiveBoardElementsWatcher = ({
+  onElementsChange,
+}: {
+  onElementsChange: () => void;
+}) => {
+  const elements = useExcalidrawElements();
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    onElementsChange();
+  }, [elements, onElementsChange]);
+  return null;
+};
+
 const BoardPicker = ({
   boards,
   activeId,
@@ -352,7 +369,6 @@ const BoardPicker = ({
 }: BoardMenuProps) => {
   const { t } = useI18n();
   const app = useApp();
-  const liveElements = useExcalidrawElements();
   const trigger = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -363,6 +379,11 @@ const BoardPicker = ({
   const [query, setQuery] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [storageRevision, setStorageRevision] = useState(0);
+  const [liveElementsRevision, setLiveElementsRevision] = useState(0);
+  const bumpLiveElementsRevision = useCallback(
+    () => setLiveElementsRevision((value) => value + 1),
+    [],
+  );
   const [dialog, setDialog] = useState<BoardDialog | null>(null);
   const [name, setName] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -551,10 +572,13 @@ const BoardPicker = ({
       return null;
     }
     boardSearchIndex.syncBoards(app.ownerWindow.localStorage, boardIds, {
-      activeBoard: { id: activeId, elements: liveElements },
+      activeBoard: {
+        id: activeId,
+        elements: app.scene.getNonDeletedElements(),
+      },
     });
-    return { revision: storageRevision };
-  }, [activeId, app, boardIds, liveElements, picking, storageRevision]);
+    return { revision: storageRevision, liveRevision: liveElementsRevision };
+  }, [activeId, app, boardIds, liveElementsRevision, picking, storageRevision]);
 
   const results = useMemo(() => {
     if (!picking || !syncToken) {
@@ -692,6 +716,9 @@ const BoardPicker = ({
           role="dialog"
           aria-label={t("boards.title")}
         >
+          <ActiveBoardElementsWatcher
+            onElementsChange={bumpLiveElementsRevision}
+          />
           <Island className="dropdown-menu-container" padding={2}>
             <div className="board-tools">
               <label className="board-search">

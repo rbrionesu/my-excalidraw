@@ -104,6 +104,7 @@ class LocalFileManager extends FileManager {
 
 let lastSave:
   | {
+      boardId: string;
       elements: readonly ExcalidrawElement[];
       versions: number[];
       json: string;
@@ -112,28 +113,54 @@ let lastSave:
 
 const lastSearchTextByBoard = new Map<string, string>();
 
+const matchesLastSave = (
+  elements: readonly ExcalidrawElement[],
+  previous: NonNullable<typeof lastSave>,
+) => {
+  const prevElements = previous.elements;
+  const prevVersions = previous.versions;
+  const prevLen = prevElements.length;
+  let liveIndex = 0;
+  for (let i = 0; i < elements.length; i++) {
+    const element = elements[i];
+    if (element.isDeleted) {
+      continue;
+    }
+    if (
+      liveIndex >= prevLen ||
+      element !== prevElements[liveIndex] ||
+      element.version !== prevVersions[liveIndex]
+    ) {
+      return false;
+    }
+    liveIndex++;
+  }
+  return liveIndex === prevLen;
+};
+
 const saveElements = (
   elements: readonly ExcalidrawElement[],
   boardId: string,
 ) => {
   const key = boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId);
-  const live = getNonDeletedElements(elements);
   const previous = lastSave;
   if (
     previous &&
-    previous.elements.length === live.length &&
-    live.every(
-      (element, i) =>
-        element === previous.elements[i] &&
-        element.version === previous.versions[i],
-    ) &&
+    previous.boardId === boardId &&
+    matchesLastSave(elements, previous) &&
     localStorage.getItem(key) === previous.json
   ) {
     return;
   }
+  const live = getNonDeletedElements(elements);
   const json = JSON.stringify(live);
   localStorage.setItem(key, json);
-  lastSave = { elements: live, versions: live.map((el) => el.version), json };
+  lastSave = {
+    boardId,
+    elements: live,
+    versions: live.map((el) => el.version),
+    json,
+  };
 
   const searchText = extractBoardSearchText(live);
   boardSearchIndex.setBoardText(boardId, searchText);

@@ -101,9 +101,37 @@ export const readBoards = (storage: Storage): Board[] => {
   return recoverBoards(storage);
 };
 
-export const getBoardIds = () => readBoards(localStorage).map(({ id }) => id);
+let cachedBoardsRaw: string | null | undefined;
+let cachedBoardIdList: string[] | undefined;
+let cachedBoardIdSet: Set<string> | undefined;
 
-export const boardExists = (id: string) => getBoardIds().includes(id);
+const getCachedLocalBoardIds = () => {
+  const raw = localStorage.getItem(STORAGE_KEYS.BOARDS);
+  if (
+    raw !== null &&
+    raw === cachedBoardsRaw &&
+    cachedBoardIdList &&
+    cachedBoardIdSet
+  ) {
+    return { list: cachedBoardIdList, set: cachedBoardIdSet };
+  }
+  const list = readBoards(localStorage).map(({ id }) => id);
+  const set = new Set(list);
+  if (raw !== null) {
+    cachedBoardsRaw = raw;
+    cachedBoardIdList = list;
+    cachedBoardIdSet = set;
+  } else {
+    cachedBoardsRaw = undefined;
+    cachedBoardIdList = undefined;
+    cachedBoardIdSet = undefined;
+  }
+  return { list, set };
+};
+
+export const getBoardIds = () => getCachedLocalBoardIds().list;
+
+export const boardExists = (id: string) => getCachedLocalBoardIds().set.has(id);
 
 export const clearBoard = (storage: Storage, id: string) => {
   for (const key of [

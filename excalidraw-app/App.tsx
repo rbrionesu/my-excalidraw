@@ -134,6 +134,10 @@ if (window.self !== window.top) {
   }
 }
 
+const EXCALIDRAW_UI_OPTIONS = { canvasActions: { toggleTheme: true } };
+
+let hasClearedObsoleteFiles = false;
+
 const ExcalidrawWrapper = ({
   boardMenu,
   view,
@@ -192,14 +196,16 @@ const ExcalidrawWrapper = ({
     if (isDevEnv()) {
       const debugState = loadSavedDebugState();
 
-      if (debugState.enabled && !window.visualDebug) {
-        window.visualDebug = {
-          data: [],
-        };
+      if (debugState.enabled) {
+        if (!window.visualDebug) {
+          window.visualDebug = {
+            data: [],
+          };
+        }
+        forceRefresh((prev) => !prev);
       } else {
         delete window.visualDebug;
       }
-      forceRefresh((prev) => !prev);
     }
   }, [excalidrawAPI]);
 
@@ -235,7 +241,8 @@ const ExcalidrawWrapper = ({
             });
           });
       }
-      if (initial) {
+      if (initial && !hasClearedObsoleteFiles) {
+        hasClearedObsoleteFiles = true;
         LocalData.fileStorage.clearObsoleteFiles({ currentFileIds });
       }
     };
@@ -488,7 +495,7 @@ const ExcalidrawWrapper = ({
       onChange={onChange}
       onExport={onExport}
       initialData={initialData}
-      UIOptions={{ canvasActions: { toggleTheme: true } }}
+      UIOptions={EXCALIDRAW_UI_OPTIONS}
       langCode={langCode}
       renderCustomStats={renderCustomStats}
       detectScroll={false}

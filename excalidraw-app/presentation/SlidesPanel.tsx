@@ -325,7 +325,7 @@ const SlidesPanelContent = ({ api, onPresent }: SlidesPanelProps) => {
   const untitledLabel = t("presentation.untitledSlide");
   const scene = usePanelScene(api);
   const { selectedIds, viewModeEnabled } = scene;
-  const slides = useMemo(() => getSlides(scene.elements), [scene]);
+  const slides = useMemo(() => getSlides(scene.elements), [scene.elements]);
   const slideElements = api.getSceneElementsMapIncludingDeleted();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);

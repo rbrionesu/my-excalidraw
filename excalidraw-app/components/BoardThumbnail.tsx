@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getInitializedImageElements,
   getNonDeletedElements,
@@ -11,26 +11,87 @@ import {
 import { ImageIcon } from "@excalidraw/excalidraw/components/icons";
 import { createExportPreview } from "@excalidraw/excalidraw/scene/export";
 
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+
+import { STORAGE_KEYS } from "../app_constants";
+import { boardKey } from "../data/boards";
 import { readLocalFiles } from "../data/LocalData";
 import { importFromLocalStorage } from "../data/localStorage";
 
 let renderQueue = Promise.resolve();
 
-export const BoardThumbnail = ({
+const MAX_THUMBNAIL_CACHE_ENTRIES = 64;
+const thumbnailCacheByApp = new WeakMap<object, Map<string, string>>();
+
+const getAppThumbnailCache = (app: object) => {
+  let cache = thumbnailCacheByApp.get(app);
+  if (!cache) {
+    cache = new Map();
+    thumbnailCacheByApp.set(app, cache);
+  }
+  return cache;
+};
+
+const getCachedThumbnail = (app: object, key: string) => {
+  const cache = thumbnailCacheByApp.get(app);
+  const cached = cache?.get(key);
+  if (cached !== undefined && cache) {
+    cache.delete(key);
+    cache.set(key, cached);
+  }
+  return cached;
+};
+
+const setCachedThumbnail = (app: object, key: string, value: string) => {
+  const cache = getAppThumbnailCache(app);
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_THUMBNAIL_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cache.delete(oldestKey);
+    }
+  }
+  cache.set(key, value);
+};
+
+const getInactiveBoardCacheKey = (boardId: string, theme: string) => {
+  const version =
+    localStorage.getItem(boardKey(STORAGE_KEYS.VERSION_DATA_STATE, boardId)) ??
+    "";
+  const rawElements = localStorage.getItem(
+    boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId),
+  );
+  const rawState = localStorage.getItem(
+    boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, boardId),
+  );
+  if (!rawElements) {
+    return null;
+  }
+  return `${boardId}|${theme}|${version}|${rawElements.length}|${
+    rawState?.length ?? 0
+  }`;
+};
+
+const BoardThumbnailInner = ({
   boardId,
-  active,
+  liveElements,
+  liveBackground,
 }: {
   boardId: string;
-  active: boolean;
+  liveElements: readonly NonDeletedExcalidrawElement[] | null;
+  liveBackground: string | null;
 }) => {
   const app = useApp();
-  const { theme, viewBackgroundColor } = useExcalidrawAppState();
-  const scene = useExcalidrawElements();
-  const liveElements = active ? scene : null;
-  const liveBackground = active ? viewBackgroundColor : null;
+  const { theme } = useExcalidrawAppState();
   const host = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
-  const [src, setSrc] = useState<string>();
+
+  const cacheKey = liveElements
+    ? null
+    : getInactiveBoardCacheKey(boardId, theme);
+  const cachedSrc = cacheKey ? getCachedThumbnail(app, cacheKey) : undefined;
+  const [src, setSrc] = useState<string | undefined>(cachedSrc);
 
   useEffect(() => {
     const { IntersectionObserver } = app.ownerWindow;
@@ -46,8 +107,12 @@ export const BoardThumbnail = ({
   }, [app]);
 
   useLayoutEffect(() => {
+    if (cachedSrc) {
+      setSrc(cachedSrc);
+      return;
+    }
     setSrc(undefined);
-    if (!visible) {
+    if (!visible || (!liveElements && !cacheKey)) {
       return;
     }
 
@@ -95,13 +160,26 @@ export const BoardThumbnail = ({
         withBackground: true,
       });
       if (canvas && !signal.aborted) {
-        setSrc(canvas.toDataURL());
+        const dataUrl = canvas.toDataURL();
+        if (cacheKey) {
+          setCachedThumbnail(app, cacheKey, dataUrl);
+        }
+        setSrc(dataUrl);
       }
     };
 
     renderQueue = renderQueue.then(render).catch(() => {});
     return () => controller.abort();
-  }, [app, boardId, liveElements, liveBackground, theme, visible]);
+  }, [
+    app,
+    boardId,
+    cacheKey,
+    cachedSrc,
+    liveBackground,
+    liveElements,
+    theme,
+    visible,
+  ]);
 
   return (
     <span ref={host} className="board-thumbnail" aria-hidden="true">
@@ -109,3 +187,28 @@ export const BoardThumbnail = ({
     </span>
   );
 };
+
+const ActiveBoardThumbnail = ({ boardId }: { boardId: string }) => {
+  const { viewBackgroundColor } = useExcalidrawAppState();
+  const scene = useExcalidrawElements();
+  return (
+    <BoardThumbnailInner
+      boardId={boardId}
+      liveElements={scene}
+      liveBackground={viewBackgroundColor}
+    />
+  );
+};
+
+export const BoardThumbnail = memo(
+  ({ boardId, active }: { boardId: string; active: boolean }) =>
+    active ? (
+      <ActiveBoardThumbnail boardId={boardId} />
+    ) : (
+      <BoardThumbnailInner
+        boardId={boardId}
+        liveElements={null}
+        liveBackground={null}
+      />
+    ),
+);

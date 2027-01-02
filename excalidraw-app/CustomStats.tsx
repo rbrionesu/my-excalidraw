@@ -12,20 +12,29 @@ import { useEffect, useState } from "react";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { UIAppState } from "@excalidraw/excalidraw/types";
 
-import {
-  getElementsStorageSize,
-  getTotalStorageSize,
-} from "./data/localStorage";
+import { STORAGE_KEYS } from "./app_constants";
+import { boardKey, DEFAULT_BOARD_ID } from "./data/boards";
+import { getElementsStorageSize } from "./data/localStorage";
 
 type StorageSizes = { scene: number; total: number };
 
 const STORAGE_SIZE_TIMEOUT = 500;
 
 const getStorageSizes = debounce(
-  (cb: (sizes: StorageSizes) => void, boardId?: string) => {
+  (cb: (sizes: StorageSizes) => void, boardId: string = DEFAULT_BOARD_ID) => {
+    const scene = getElementsStorageSize(boardId);
+    let appStateSize = 0;
+    try {
+      appStateSize =
+        localStorage.getItem(
+          boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, boardId),
+        )?.length || 0;
+    } catch (error: any) {
+      console.error(error);
+    }
     cb({
-      scene: getElementsStorageSize(boardId),
-      total: getTotalStorageSize(boardId),
+      scene,
+      total: scene + appStateSize,
     });
   },
   STORAGE_SIZE_TIMEOUT,

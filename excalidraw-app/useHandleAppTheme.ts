@@ -8,6 +8,13 @@ import { STORAGE_KEYS } from "./app_constants";
 const getDarkThemeMediaQuery = (): MediaQueryList | undefined =>
   window.matchMedia?.("(prefers-color-scheme: dark)");
 
+const resolveEditorTheme = (appTheme: Theme | "system"): Theme =>
+  appTheme === "system"
+    ? getDarkThemeMediaQuery()?.matches
+      ? THEME.DARK
+      : THEME.LIGHT
+    : appTheme;
+
 export const useHandleAppTheme = () => {
   const [appTheme, setAppTheme] = useState<Theme | "system">(() => {
     return (
@@ -17,7 +24,9 @@ export const useHandleAppTheme = () => {
         | null) || THEME.LIGHT
     );
   });
-  const [editorTheme, setEditorTheme] = useState<Theme>(THEME.LIGHT);
+  const [editorTheme, setEditorTheme] = useState<Theme>(() =>
+    resolveEditorTheme(appTheme),
+  );
 
   useEffect(() => {
     const mediaQuery = getDarkThemeMediaQuery();
@@ -37,14 +46,7 @@ export const useHandleAppTheme = () => {
 
   useLayoutEffect(() => {
     localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_THEME, appTheme);
-
-    if (appTheme === "system") {
-      setEditorTheme(
-        getDarkThemeMediaQuery()?.matches ? THEME.DARK : THEME.LIGHT,
-      );
-    } else {
-      setEditorTheme(appTheme);
-    }
+    setEditorTheme(resolveEditorTheme(appTheme));
   }, [appTheme]);
 
   return { editorTheme, appTheme, setAppTheme };
