@@ -1,9 +1,6 @@
 // Ported from hachure-fill@0.5.2 (src/hachure.ts): https://github.com/pshihn/hachure-fill/blob/80e47ba/src/hachure.ts
 // MIT License, Copyright (c) 2023 Preet Shihn. See LICENSE.
 
-// the loop callbacks run synchronously, so they never see a stale variable
-/* eslint-disable no-loop-func */
-
 export type Point = [number, number];
 export type Line = [Point, Point];
 export type Polygon = Point[];
@@ -15,33 +12,97 @@ interface EdgeEntry {
   islope: number;
 }
 
-interface ActiveEdgeEntry {
-  s: number;
-  edge: EdgeEntry;
-}
-
 function rotatePoints(points: Point[], center: Point, degrees: number): void {
   if (points && points.length) {
     const [cx, cy] = center;
     const angle = (Math.PI / 180) * degrees;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    for (const p of points) {
-      const [x, y] = p;
-      p[0] = (x - cx) * cos - (y - cy) * sin + cx;
-      p[1] = (x - cx) * sin + (y - cy) * cos + cy;
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      const dx = p[0] - cx;
+      const dy = p[1] - cy;
+      p[0] = dx * cos - dy * sin + cx;
+      p[1] = dx * sin + dy * cos + cy;
     }
   }
 }
 
 function rotateLines(lines: Line[], center: Point, degrees: number): void {
-  const points: Point[] = [];
-  lines.forEach((line) => points.push(...line));
-  rotatePoints(points, center, degrees);
+  if (!lines.length) {
+    return;
+  }
+  const [cx, cy] = center;
+  const angle = (Math.PI / 180) * degrees;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const p0 = line[0];
+    const dx0 = p0[0] - cx;
+    const dy0 = p0[1] - cy;
+    p0[0] = dx0 * cos - dy0 * sin + cx;
+    p0[1] = dx0 * sin + dy0 * cos + cy;
+    const p1 = line[1];
+    const dx1 = p1[0] - cx;
+    const dy1 = p1[1] - cy;
+    p1[0] = dx1 * cos - dy1 * sin + cx;
+    p1[1] = dx1 * sin + dy1 * cos + cy;
+  }
 }
 
-function areSamePoints(p1: Point, p2: Point): boolean {
-  return p1[0] === p2[0] && p1[1] === p2[1];
+function sortActiveEdgesByX(activeEdges: EdgeEntry[]): void {
+  const len = activeEdges.length;
+  if (len <= 1) {
+    return;
+  }
+  if (len === 2) {
+    if (activeEdges[0].x > activeEdges[1].x) {
+      const tmp = activeEdges[0];
+      activeEdges[0] = activeEdges[1];
+      activeEdges[1] = tmp;
+    }
+    return;
+  }
+  for (let i = 1; i < len; i++) {
+    const current = activeEdges[i];
+    const x = current.x;
+    let j = i - 1;
+    while (j >= 0 && activeEdges[j].x > x) {
+      activeEdges[j + 1] = activeEdges[j];
+      j--;
+    }
+    activeEdges[j + 1] = current;
+  }
+}
+
+function compactActiveEdges(activeEdges: EdgeEntry[], y: number): void {
+  let write = 0;
+  for (let i = 0; i < activeEdges.length; i++) {
+    const edge = activeEdges[i];
+    if (edge.ymax > y) {
+      activeEdges[write++] = edge;
+    }
+  }
+  activeEdges.length = write;
+}
+
+function appendScanlineSegments(
+  lines: Line[],
+  activeEdges: EdgeEntry[],
+  y: number,
+): void {
+  const len = activeEdges.length;
+  if (len <= 1) {
+    return;
+  }
+  sortActiveEdgesByX(activeEdges);
+  for (let i = 0; i + 1 < len; i += 2) {
+    lines.push([
+      [Math.round(activeEdges[i].x), y],
+      [Math.round(activeEdges[i + 1].x), y],
+    ]);
+  }
 }
 
 export function hachureLines(
@@ -59,14 +120,14 @@ export function hachureLines(
 
   const rotationCenter: Point = [0, 0];
   if (angle) {
-    for (const polygon of polygonList) {
-      rotatePoints(polygon, rotationCenter, angle);
+    for (let i = 0; i < polygonList.length; i++) {
+      rotatePoints(polygonList[i], rotationCenter, angle);
     }
   }
   const lines = straightHachureLines(polygonList, gap, hachureStepOffset);
   if (angle) {
-    for (const polygon of polygonList) {
-      rotatePoints(polygon, rotationCenter, -angle);
+    for (let i = 0; i < polygonList.length; i++) {
+      rotatePoints(polygonList[i], rotationCenter, -angle);
     }
     rotateLines(lines, rotationCenter, -angle);
   }
@@ -78,32 +139,33 @@ function straightHachureLines(
   gap: number,
   hachureStepOffset: number,
 ): Line[] {
-  const vertexArray: Point[][] = [];
-  for (const polygon of polygons) {
-    const vertices = [...polygon];
-    if (!areSamePoints(vertices[0], vertices[vertices.length - 1])) {
-      vertices.push([vertices[0][0], vertices[0][1]]);
-    }
-    if (vertices.length > 2) {
-      vertexArray.push(vertices);
-    }
-  }
-
   const lines: Line[] = [];
   gap = Math.max(gap, 0.1);
 
-  // Create sorted edges table
   const edges: EdgeEntry[] = [];
 
-  for (const vertices of vertexArray) {
-    for (let i = 0; i < vertices.length - 1; i++) {
-      const p1 = vertices[i];
-      const p2 = vertices[i + 1];
+  for (let p = 0; p < polygons.length; p++) {
+    const polygon = polygons[p];
+    const len = polygon.length;
+    if (len < 2) {
+      continue;
+    }
+    const first = polygon[0];
+    const last = polygon[len - 1];
+    const closed = first[0] === last[0] && first[1] === last[1];
+    const edgeCount = closed ? len - 1 : len;
+    if (edgeCount < 2) {
+      continue;
+    }
+    for (let i = 0; i < edgeCount; i++) {
+      const p1 = polygon[i];
+      const p2 = i + 1 < len ? polygon[i + 1] : first;
       if (p1[1] !== p2[1]) {
-        const ymin = Math.min(p1[1], p2[1]);
+        const ymin = p1[1] < p2[1] ? p1[1] : p2[1];
+        const ymax = p1[1] < p2[1] ? p2[1] : p1[1];
         edges.push({
           ymin,
-          ymax: Math.max(p1[1], p2[1]),
+          ymax,
           x: ymin === p1[1] ? p1[0] : p2[0],
           islope: (p2[0] - p1[0]) / (p2[1] - p1[1]),
         });
@@ -111,80 +173,52 @@ function straightHachureLines(
     }
   }
 
-  edges.sort((e1, e2) => {
-    if (e1.ymin < e2.ymin) {
-      return -1;
-    }
-    if (e1.ymin > e2.ymin) {
-      return 1;
-    }
-    if (e1.x < e2.x) {
-      return -1;
-    }
-    if (e1.x > e2.x) {
-      return 1;
-    }
-    if (e1.ymax === e2.ymax) {
-      return 0;
-    }
-    return (e1.ymax - e2.ymax) / Math.abs(e1.ymax - e2.ymax);
-  });
   if (!edges.length) {
     return lines;
   }
 
-  // Start scanning
-  let activeEdges: ActiveEdgeEntry[] = [];
-  let y = edges[0].ymin;
-  let iteration = 0;
-  while (activeEdges.length || edges.length) {
-    if (edges.length) {
-      let ix = -1;
-      for (let i = 0; i < edges.length; i++) {
-        if (edges[i].ymin > y) {
-          break;
-        }
-        ix = i;
-      }
-      const removed = edges.splice(0, ix + 1);
-      removed.forEach((edge) => {
-        activeEdges.push({ s: y, edge });
-      });
+  edges.sort((e1, e2) => {
+    if (e1.ymin !== e2.ymin) {
+      return e1.ymin - e2.ymin;
     }
-    activeEdges = activeEdges.filter((ae) => {
-      if (ae.edge.ymax <= y) {
-        return false;
-      }
-      return true;
-    });
-    activeEdges.sort((ae1, ae2) => {
-      if (ae1.edge.x === ae2.edge.x) {
-        return 0;
-      }
-      return (ae1.edge.x - ae2.edge.x) / Math.abs(ae1.edge.x - ae2.edge.x);
-    });
+    if (e1.x !== e2.x) {
+      return e1.x - e2.x;
+    }
+    return e1.ymax - e2.ymax;
+  });
 
-    // fill between the edges
-    if (hachureStepOffset !== 1 || iteration % gap === 0) {
-      if (activeEdges.length > 1) {
-        for (let i = 0; i < activeEdges.length; i = i + 2) {
-          const nexti = i + 1;
-          if (nexti >= activeEdges.length) {
-            break;
-          }
-          const ce = activeEdges[i].edge;
-          const ne = activeEdges[nexti].edge;
-          lines.push([
-            [Math.round(ce.x), y],
-            [Math.round(ne.x), y],
-          ]);
+  const activeEdges: EdgeEntry[] = [];
+  let y = edges[0].ymin;
+  let edgeIndex = 0;
+  const totalEdges = edges.length;
+  let iteration = 0;
+  const isUnitStep = hachureStepOffset === 1;
+
+  while (activeEdges.length > 0 || edgeIndex < totalEdges) {
+    if (activeEdges.length === 0 && edgeIndex < totalEdges) {
+      const nextMin = edges[edgeIndex].ymin;
+      if (nextMin > y && isUnitStep) {
+        const skip = Math.floor(nextMin - y);
+        if (skip > 0) {
+          y += skip;
+          iteration += skip;
         }
       }
+    }
+    while (edgeIndex < totalEdges && edges[edgeIndex].ymin <= y) {
+      const edge = edges[edgeIndex++];
+      if (edge.ymax > y) {
+        activeEdges.push(edge);
+      }
+    }
+    compactActiveEdges(activeEdges, y);
+    if (!isUnitStep || iteration % gap === 0) {
+      appendScanlineSegments(lines, activeEdges, y);
     }
     y += hachureStepOffset;
-    activeEdges.forEach((ae) => {
-      ae.edge.x = ae.edge.x + hachureStepOffset * ae.edge.islope;
-    });
+    for (let i = 0; i < activeEdges.length; i++) {
+      activeEdges[i].x += hachureStepOffset * activeEdges[i].islope;
+    }
     iteration++;
   }
   return lines;

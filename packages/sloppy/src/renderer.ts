@@ -541,7 +541,9 @@ function _line(
   move: boolean,
   overlay: boolean,
 ): Op[] {
-  const lengthSq = Math.pow(x1 - x2, 2) + Math.pow(y1 - y2, 2);
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lengthSq = dx * dx + dy * dy;
   const length = Math.sqrt(lengthSq);
   let roughnessGain = 1;
   if (length < 200) {
@@ -556,60 +558,36 @@ function _line(
   if (offset * offset * 100 > lengthSq) {
     offset = length / 10;
   }
-  const halfOffset = offset / 2;
+  const activeOffset = overlay ? offset / 2 : offset;
   const divergePoint = 0.2 + random(o) * 0.2;
-  let midDispX = (o.bowing * o.maxRandomnessOffset * (y2 - y1)) / 200;
-  let midDispY = (o.bowing * o.maxRandomnessOffset * (x1 - x2)) / 200;
+  let midDispX = (o.bowing * o.maxRandomnessOffset * dy) / 200;
+  let midDispY = (o.bowing * o.maxRandomnessOffset * -dx) / 200;
   midDispX = _offsetOpt(midDispX, o, roughnessGain);
   midDispY = _offsetOpt(midDispY, o, roughnessGain);
   const ops: Op[] = [];
-  const randomHalf = () => _offsetOpt(halfOffset, o, roughnessGain);
-  const randomFull = () => _offsetOpt(offset, o, roughnessGain);
   const preserveVertices = o.preserveVertices;
   if (move) {
-    if (overlay) {
-      ops.push({
-        op: "move",
-        data: [
-          x1 + (preserveVertices ? 0 : randomHalf()),
-          y1 + (preserveVertices ? 0 : randomHalf()),
-        ],
-      });
-    } else {
-      ops.push({
-        op: "move",
-        data: [
-          x1 + (preserveVertices ? 0 : _offsetOpt(offset, o, roughnessGain)),
-          y1 + (preserveVertices ? 0 : _offsetOpt(offset, o, roughnessGain)),
-        ],
-      });
-    }
-  }
-  if (overlay) {
     ops.push({
-      op: "bcurveTo",
+      op: "move",
       data: [
-        midDispX + x1 + (x2 - x1) * divergePoint + randomHalf(),
-        midDispY + y1 + (y2 - y1) * divergePoint + randomHalf(),
-        midDispX + x1 + 2 * (x2 - x1) * divergePoint + randomHalf(),
-        midDispY + y1 + 2 * (y2 - y1) * divergePoint + randomHalf(),
-        x2 + (preserveVertices ? 0 : randomHalf()),
-        y2 + (preserveVertices ? 0 : randomHalf()),
-      ],
-    });
-  } else {
-    ops.push({
-      op: "bcurveTo",
-      data: [
-        midDispX + x1 + (x2 - x1) * divergePoint + randomFull(),
-        midDispY + y1 + (y2 - y1) * divergePoint + randomFull(),
-        midDispX + x1 + 2 * (x2 - x1) * divergePoint + randomFull(),
-        midDispY + y1 + 2 * (y2 - y1) * divergePoint + randomFull(),
-        x2 + (preserveVertices ? 0 : randomFull()),
-        y2 + (preserveVertices ? 0 : randomFull()),
+        x1 + (preserveVertices ? 0 : _offsetOpt(activeOffset, o, roughnessGain)),
+        y1 + (preserveVertices ? 0 : _offsetOpt(activeOffset, o, roughnessGain)),
       ],
     });
   }
+  const dxDiv = dx * divergePoint;
+  const dyDiv = dy * divergePoint;
+  ops.push({
+    op: "bcurveTo",
+    data: [
+      midDispX + x1 + dxDiv + _offsetOpt(activeOffset, o, roughnessGain),
+      midDispY + y1 + dyDiv + _offsetOpt(activeOffset, o, roughnessGain),
+      midDispX + x1 + 2 * dxDiv + _offsetOpt(activeOffset, o, roughnessGain),
+      midDispY + y1 + 2 * dyDiv + _offsetOpt(activeOffset, o, roughnessGain),
+      x2 + (preserveVertices ? 0 : _offsetOpt(activeOffset, o, roughnessGain)),
+      y2 + (preserveVertices ? 0 : _offsetOpt(activeOffset, o, roughnessGain)),
+    ],
+  });
   return ops;
 }
 
@@ -650,24 +628,23 @@ function _curve(
   const len = points.length;
   const ops: Op[] = [];
   if (len > 3) {
-    const b = [];
     const s = 1 - o.curveTightness;
     ops.push({ op: "move", data: [points[1][0], points[1][1]] });
     for (let i = 1; i + 2 < len; i++) {
-      const cachedVertArray = points[i];
-      b[0] = [cachedVertArray[0], cachedVertArray[1]];
-      b[1] = [
-        cachedVertArray[0] + (s * points[i + 1][0] - s * points[i - 1][0]) / 6,
-        cachedVertArray[1] + (s * points[i + 1][1] - s * points[i - 1][1]) / 6,
-      ];
-      b[2] = [
-        points[i + 1][0] + (s * points[i][0] - s * points[i + 2][0]) / 6,
-        points[i + 1][1] + (s * points[i][1] - s * points[i + 2][1]) / 6,
-      ];
-      b[3] = [points[i + 1][0], points[i + 1][1]];
+      const prev = points[i - 1];
+      const curr = points[i];
+      const next = points[i + 1];
+      const next2 = points[i + 2];
       ops.push({
         op: "bcurveTo",
-        data: [b[1][0], b[1][1], b[2][0], b[2][1], b[3][0], b[3][1]],
+        data: [
+          curr[0] + (s * next[0] - s * prev[0]) / 6,
+          curr[1] + (s * next[1] - s * prev[1]) / 6,
+          next[0] + (s * curr[0] - s * next2[0]) / 6,
+          next[1] + (s * curr[1] - s * next2[1]) / 6,
+          next[0],
+          next[1],
+        ],
       });
     }
     if (closePoint && closePoint.length === 2) {
