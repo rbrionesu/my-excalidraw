@@ -228,7 +228,10 @@ const LayerUI = ({
   const [eyeDropperState, setEyeDropperState] = useAtom(activeEyeDropperAtom);
 
   const renderJSONExportDialog = () => {
-    if (!UIOptions.canvasActions.export) {
+    if (
+      !UIOptions.canvasActions.export ||
+      appState.openDialog?.name !== "jsonExport"
+    ) {
       return null;
     }
 

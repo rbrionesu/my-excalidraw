@@ -78,12 +78,26 @@ export class ActionManager {
     this.app = app;
   }
 
+  private sortedKeyActions: Action[] | null = null;
+  private updateDataHandlers = new Map<ActionName, (formState?: any) => void>();
+
   registerAction(action: Action) {
     this.actions[action.name] = action;
+    this.sortedKeyActions = null;
+    this.updateDataHandlers.delete(action.name);
   }
 
   registerAll(actions: readonly Action[]) {
     actions.forEach((action) => this.registerAction(action));
+  }
+
+  private getSortedKeyActions(): Action[] {
+    if (!this.sortedKeyActions) {
+      this.sortedKeyActions = Object.values(this.actions)
+        .filter((action) => Boolean(action.keyTest))
+        .sort((a, b) => (b.keyPriority || 0) - (a.keyPriority || 0));
+    }
+    return this.sortedKeyActions;
   }
 
   private isActionBlockedByViewportTransition = (action: Action) =>
@@ -95,21 +109,22 @@ export class ActionManager {
     }
 
     const canvasActions = this.app.props.UIOptions.canvasActions;
-    const data = Object.values(this.actions)
-      .sort((a, b) => (b.keyPriority || 0) - (a.keyPriority || 0))
-      .filter(
-        (action) =>
-          (action.name in canvasActions
-            ? canvasActions[action.name as keyof typeof canvasActions]
-            : true) &&
-          action.keyTest &&
-          action.keyTest(
-            event,
-            this.getAppState(),
-            this.getElementsIncludingDeleted(),
-            this.app,
-          ),
-      );
+    const appState = this.getAppState();
+    const elements = this.getElementsIncludingDeleted();
+    const sortedKeyActions = this.getSortedKeyActions();
+    const data: Action[] = [];
+
+    for (let i = 0; i < sortedKeyActions.length; i++) {
+      const action = sortedKeyActions[i];
+      if (
+        (action.name in canvasActions
+          ? canvasActions[action.name as keyof typeof canvasActions]
+          : true) &&
+        action.keyTest!(event, appState, elements, this.app)
+      ) {
+        data.push(action);
+      }
+    }
 
     if (data.length !== 1) {
       if (data.length > 1) {
@@ -136,8 +151,6 @@ export class ActionManager {
       return true;
     }
 
-    const elements = this.getElementsIncludingDeleted();
-    const appState = this.getAppState();
     const value = null;
 
     trackAction(action, "keyboard", appState, elements, this.app, null);
@@ -192,31 +205,33 @@ export class ActionManager {
       const action = this.actions[name];
       const PanelComponent = action.PanelComponent!;
       PanelComponent.displayName = "PanelComponent";
-      const updateData = (formState?: any) => {
-        if (this.isActionBlockedByViewportTransition(action)) {
-          return;
-        }
+      let updateData = this.updateDataHandlers.get(name);
+      if (!updateData) {
+        updateData = (formState?: any) => {
+          if (this.isActionBlockedByViewportTransition(action)) {
+            return;
+          }
 
-        // read fresh state at call time — memoized panel children may invoke
-        // an `updateData` closure minted by an earlier render
-        trackAction(
-          action,
-          "ui",
-          this.getAppState(),
-          this.getElementsIncludingDeleted(),
-          this.app,
-          formState,
-        );
-
-        this.updater(
-          action.perform(
-            this.getElementsIncludingDeleted(),
+          trackAction(
+            action,
+            "ui",
             this.getAppState(),
-            formState,
+            this.getElementsIncludingDeleted(),
             this.app,
-          ),
-        );
-      };
+            formState,
+          );
+
+          this.updater(
+            action.perform(
+              this.getElementsIncludingDeleted(),
+              this.getAppState(),
+              formState,
+              this.app,
+            ),
+          );
+        };
+        this.updateDataHandlers.set(name, updateData);
+      }
 
       return (
         <PanelComponent

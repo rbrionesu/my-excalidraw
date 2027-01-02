@@ -105,6 +105,19 @@ export class LassoTrail extends LassoPath {
         this.app,
       );
 
+      if (
+        isShallowEqual(
+          prevState.selectedElementIds,
+          nextSelection.selectedElementIds,
+        ) &&
+        isShallowEqual(
+          prevState.selectedGroupIds,
+          nextSelection.selectedGroupIds,
+        )
+      ) {
+        return null;
+      }
+
       const selectedIds = [...Object.keys(nextSelection.selectedElementIds)];
       const selectedGroupIds = [...Object.keys(nextSelection.selectedGroupIds)];
 

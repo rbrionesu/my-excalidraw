@@ -1740,12 +1740,33 @@ class App extends React.Component<AppProps, AppState> {
     ShapeCache.delete(element);
   };
 
-  private updateEmbeddables = () => {
-    const iframeLikes = new Set<ExcalidrawIframeLikeElement["id"]>();
+  private lastEmbeddablesSceneNonce: number | undefined;
+  private lastValidateEmbeddable:
+    | ExcalidrawProps["validateEmbeddable"]
+    | undefined;
 
+  private updateEmbeddables = () => {
+    const sceneNonce = this.scene.getSceneNonce();
+    if (
+      sceneNonce !== undefined &&
+      sceneNonce === this.lastEmbeddablesSceneNonce &&
+      this.props.validateEmbeddable === this.lastValidateEmbeddable
+    ) {
+      return;
+    }
+    this.lastEmbeddablesSceneNonce = sceneNonce;
+    this.lastValidateEmbeddable = this.props.validateEmbeddable;
+
+    const elements = this.scene.getNonDeletedElements();
+    let iframeLikes: Set<ExcalidrawIframeLikeElement["id"]> | null = null;
     let updated = false;
-    this.scene.getNonDeletedElements().filter((element) => {
+
+    for (let i = 0; i < elements.length; i++) {
+      const element = elements[i];
       if (isEmbeddableElement(element)) {
+        if (!iframeLikes) {
+          iframeLikes = new Set();
+        }
         iframeLikes.add(element.id);
         if (!this.embedsValidationStatus.has(element.id)) {
           updated = true;
@@ -1758,27 +1779,32 @@ class App extends React.Component<AppProps, AppState> {
           this.updateEmbedValidationStatus(element, validated);
         }
       } else if (isIframeElement(element)) {
+        if (!iframeLikes) {
+          iframeLikes = new Set();
+        }
         iframeLikes.add(element.id);
       }
-      return false;
-    });
+    }
 
     if (updated) {
       this.scene.triggerUpdate();
     }
 
-    // GC
-    this.iFrameRefs.forEach((ref, id) => {
-      if (!iframeLikes.has(id)) {
-        this.iFrameRefs.delete(id);
-      }
-    });
-    const elementsMap = this.scene.getNonDeletedElementsMap();
-    this.iframeElementSrcCache.forEach((_, id) => {
-      if (elementsMap.get(id)?.type !== "iframe") {
-        this.iframeElementSrcCache.delete(id);
-      }
-    });
+    if (this.iFrameRefs.size > 0) {
+      this.iFrameRefs.forEach((_, id) => {
+        if (!iframeLikes?.has(id)) {
+          this.iFrameRefs.delete(id);
+        }
+      });
+    }
+    if (this.iframeElementSrcCache.size > 0) {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      this.iframeElementSrcCache.forEach((_, id) => {
+        if (elementsMap.get(id)?.type !== "iframe") {
+          this.iframeElementSrcCache.delete(id);
+        }
+      });
+    }
   };
 
   /** @returns null if the document is too large to be loaded */
@@ -7183,7 +7209,8 @@ class App extends React.Component<AppProps, AppState> {
     } else if (
       !this.state.newElement &&
       !this.state.selectedElementsAreBeingDragged &&
-      !this.state.selectionElement
+      !this.state.selectionElement &&
+      this.state.snapLines.length > 0
     ) {
       this.setState((prevState) => {
         if (prevState.snapLines.length) {
@@ -7243,27 +7270,35 @@ class App extends React.Component<AppProps, AppState> {
           this.state.zoom,
         );
         if (hoveredElement) {
-          // An elbow arrow started here with Alt held binds inside, where
-          // there are no midpoints to snap to
           const inside =
             arrow.elbowed &&
             event.altKey &&
             isPointInElement(globalPoint, hoveredElement, elementsMap);
-          this.setState({
-            suggestedBinding: {
-              element: hoveredElement,
-              inside,
-              midPoint: inside
-                ? undefined
-                : getSnapOutlineMidPoint(
-                    globalPoint,
-                    hoveredElement,
-                    elementsMap,
-                    this.state.zoom,
-                    arrow,
-                  ),
-            },
-          });
+          const midPoint = inside
+            ? undefined
+            : getSnapOutlineMidPoint(
+                globalPoint,
+                hoveredElement,
+                elementsMap,
+                this.state.zoom,
+                arrow,
+              );
+          const prev = this.state.suggestedBinding;
+          if (
+            !prev ||
+            prev.element !== hoveredElement ||
+            prev.inside !== inside ||
+            prev.midPoint?.[0] !== midPoint?.[0] ||
+            prev.midPoint?.[1] !== midPoint?.[1]
+          ) {
+            this.setState({
+              suggestedBinding: {
+                element: hoveredElement,
+                inside,
+                midPoint,
+              },
+            });
+          }
         } else if (this.state.suggestedBinding) {
           this.setState({
             suggestedBinding: null,
@@ -11409,7 +11444,9 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       return;
     }
-    // 0 is a coordinate too: the pointer let go on the viewport's edge
+    if (!this.props.onPointerUpdate) {
+      return;
+    }
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       return;
     }

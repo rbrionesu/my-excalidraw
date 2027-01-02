@@ -297,7 +297,9 @@ export const RegionCluster = ({
       if (region.style.getPropertyValue(FLOOR_VAR) !== floorPx) {
         region.style.setProperty(FLOOR_VAR, floorPx);
       }
-      region.setAttribute(FLOORED_ATTR, "");
+      if (!region.hasAttribute(FLOORED_ATTR)) {
+        region.setAttribute(FLOORED_ATTR, "");
+      }
     }
 
     const available = getBudget(region);
@@ -341,10 +343,20 @@ export const RegionCluster = ({
     }
   };
 
-  // after every render: measure what's rendered now (and probe/decide)
+  const layoutKey = `${alwaysCollapsed ? 1 : 0}|${floor ? 1 : 0}|${
+    vertical ? 1 : 0
+  }|${budget}|${items
+    .map(
+      (item) =>
+        `${item.id}:${states[item.id] ?? "e"}:${item.collapse ?? ""}:${
+          item.priority
+        }:${item.minWidth}:${item.minHeight}`,
+    )
+    .join(",")}`;
+
   useLayoutEffect(() => {
     measureRef.current();
-  });
+  }, [layoutKey]);
 
   // and whenever the budget or an item resizes
   useEffect(() => {

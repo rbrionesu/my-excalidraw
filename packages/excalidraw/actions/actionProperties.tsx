@@ -168,7 +168,6 @@ import {
   canHaveArrowheads,
   getSelectedElements,
   getTargetElements,
-  isSomeElementSelected,
 } from "../scene";
 
 import {
@@ -234,18 +233,13 @@ export const changeProperty = (
 };
 
 export const getFormValue = function <T extends Primitive>(
-  elements: readonly ExcalidrawElement[],
+  _elements: readonly ExcalidrawElement[],
   app: AppClassProperties,
-  /**
-   * input value (usually the element attribute value,
-   * but depends on what the action's PanelComponent input expects)
-   */
   getValue: (element: ExcalidrawElement) => T,
   elementPredicate: true | ((element: ExcalidrawElement) => boolean),
   defaultValue: T | ((isSomeElementSelected: boolean) => T),
 ): T {
   const editingTextElement = app.state.editingTextElement;
-  const nonDeletedElements = getNonDeletedElements(elements);
 
   let ret: T | null = null;
 
@@ -254,10 +248,9 @@ export const getFormValue = function <T extends Primitive>(
   }
 
   if (!ret) {
-    const hasSelection = isSomeElementSelected(nonDeletedElements, app.state);
+    const selectedElements = app.scene.getSelectedElements(app.state);
 
-    if (hasSelection) {
-      const selectedElements = app.scene.getSelectedElements(app.state);
+    if (selectedElements.length > 0) {
       const targetElements =
         elementPredicate === true
           ? selectedElements

@@ -1,4 +1,4 @@
-import { arrayToMap, easeOut, THEME } from "@excalidraw/common";
+import { easeOut, THEME } from "@excalidraw/common";
 
 import {
   computeBoundTextPosition,
@@ -98,14 +98,13 @@ export class EraserTrail extends AnimatedTrail {
       eraserPath[eraserPath.length - 2],
     );
 
-    const candidateElements = this.app.visibleElements.filter(
-      (el) => !el.locked,
-    );
-
-    const candidateElementsMap = arrayToMap(candidateElements);
+    const candidateElements = this.app.visibleElements;
+    const candidateElementsMap = this.app.scene.getNonDeletedElementsMap();
 
     for (const element of candidateElements) {
-      // restore only if already added to the to-be-erased set
+      if (element.locked) {
+        continue;
+      }
       if (restoreToErase && this.elementsToErase.has(element.id)) {
         const intersects = eraserTest(
           pathSegment,
