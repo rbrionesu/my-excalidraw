@@ -1122,18 +1122,18 @@ export const isPointInElement = (
     if (hw === 0 || hh === 0) {
       return false;
     }
-    const cx = element.x + element.width / 2;
-    const cy = element.y + element.height / 2;
-    let dx = point[0] - cx;
-    let dy = point[1] - cy;
-    if (element.angle !== 0) {
-      const cos = Math.cos(-element.angle);
-      const sin = Math.sin(-element.angle);
-      const rx = dx * cos - dy * sin;
-      dy = dx * sin + dy * cos;
-      dx = rx;
+    if (element.angle === 0) {
+      return point[0] > x1 && point[0] < x2 && point[1] > y1 && point[1] < y2;
     }
-    return Math.abs(dx) < hw && Math.abs(dy) < hh;
+    const cx = (x1 + x2) / 2;
+    const cy = (y1 + y2) / 2;
+    const dx = point[0] - cx;
+    const dy = point[1] - cy;
+    const cos = Math.cos(-element.angle);
+    const sin = Math.sin(-element.angle);
+    const rx = dx * cos - dy * sin;
+    const ry = dx * sin + dy * cos;
+    return Math.abs(rx) < hw && Math.abs(ry) < hh;
   }
 
   const center = pointFrom<GlobalPoint>((x1 + x2) / 2, (y1 + y2) / 2);
