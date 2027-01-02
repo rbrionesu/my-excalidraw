@@ -309,9 +309,10 @@ export class Scene {
       }
     }
 
-    this.elementsMap = nextElementsMap;
+    this.elementsMap = nextElementsMap as SceneElementsMap;
     this.nonDeletedElements = nonDeletedElements;
-    this.nonDeletedElementsMap = nonDeletedElementsMap;
+    this.nonDeletedElementsMap =
+      nonDeletedElementsMap as NonDeletedSceneElementsMap;
 
     this.frames = nextFrameLikes;
     this.nonDeletedFramesLikes = nonDeletedFramesLikes;

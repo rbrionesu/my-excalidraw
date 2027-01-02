@@ -1742,7 +1742,7 @@ class App extends React.Component<AppProps, AppState> {
 
   private lastEmbeddablesSceneNonce: number | undefined;
   private lastValidateEmbeddable:
-    | ExcalidrawProps["validateEmbeddable"]
+    | AppProps["validateEmbeddable"]
     | undefined;
 
   private updateEmbeddables = () => {
