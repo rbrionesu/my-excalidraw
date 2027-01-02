@@ -183,12 +183,13 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     interaction.enabled?.navigation !== true;
 
   useEffect(() => {
-    const importPolyfill = async () => {
+    if (
+      typeof CanvasRenderingContext2D !== "undefined" &&
+      !("roundRect" in CanvasRenderingContext2D.prototype)
+    ) {
       //@ts-ignore
-      await import("canvas-roundrect-polyfill");
-    };
-
-    importPolyfill();
+      import("canvas-roundrect-polyfill");
+    }
 
     if (browserZoomAllowed) {
       return;

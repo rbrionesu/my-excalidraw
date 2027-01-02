@@ -26,7 +26,6 @@ import { LiberationFontFaces } from "./Liberation";
 import { LilitaFontFaces } from "./Lilita";
 import { NunitoFontFaces } from "./Nunito";
 import { VirgilFontFaces } from "./Virgil";
-import { XiaolaiFontFaces } from "./Xiaolai";
 
 import type { ExcalidrawFontFaceDescriptor } from "./Fonts";
 
@@ -95,6 +94,28 @@ export class FontRegistry {
 
   private _registered: Map<FontFamily, RegisteredFont> | undefined;
   private initializedBuiltIns = false;
+  private xiaolaiLoadPromise: Promise<void> | null = null;
+
+  public ensureXiaolaiLoaded(): Promise<void> {
+    const family = FONT_FAMILY_FALLBACKS[CJK_HAND_DRAWN_FALLBACK_FONT];
+    if (this.registered.has(family)) {
+      return Promise.resolve();
+    }
+    if (!this.xiaolaiLoadPromise) {
+      this.xiaolaiLoadPromise = import("./Xiaolai").then(
+        ({ XiaolaiFontFaces }) => {
+          FontRegistry.addTo(
+            this.registered,
+            family,
+            CJK_HAND_DRAWN_FALLBACK_FONT,
+            getFontMetadata(family),
+            XiaolaiFontFaces,
+          );
+        },
+      );
+    }
+    return this.xiaolaiLoadPromise;
+  }
 
   public get registered() {
     // lazy load the built-in font registration
@@ -266,8 +287,6 @@ export class FontRegistry {
     init("Nunito", ...NunitoFontFaces);
     init("Virgil", ...VirgilFontFaces);
 
-    // fallback font faces
-    init(CJK_HAND_DRAWN_FALLBACK_FONT, ...XiaolaiFontFaces);
     init(WINDOWS_EMOJI_FALLBACK_FONT, ...EmojiFontFaces);
 
     this.initializedBuiltIns = true;

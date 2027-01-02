@@ -18,9 +18,7 @@ import { cleanAppStateForExport } from "../appState";
 import { CanvasError, ImageSceneDataError } from "../errors";
 import { getScrollToContentState } from "../scene";
 
-import { decodeSvgBase64Payload } from "./encode";
-
-import { base64ToString, stringToBase64, toByteString } from "./encode";
+import { base64ToString, stringToBase64, toByteString } from "./base64";
 import { isValidExcalidrawData, isValidLibrary } from "./validate";
 import {
   restoreAppState,
@@ -66,6 +64,7 @@ const parseFileContents = async (blob: Blob | File): Promise<string> => {
     }
     if (blob.type === MIME_TYPES.svg) {
       try {
+        const { decodeSvgBase64Payload } = await import("./encode");
         return decodeSvgBase64Payload({
           svg: contents,
         });

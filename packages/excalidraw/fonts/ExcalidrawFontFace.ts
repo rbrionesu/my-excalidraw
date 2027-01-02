@@ -183,22 +183,17 @@ export class ExcalidrawFontFace {
     });
   }
 
+  private unicodeRangeRegex: RegExp | undefined;
+
   private getUnicodeRangeRegex() {
-    // From our own descriptor, not from `fontFace.unicodeRange`: that is the
-    // browser's serialization of it, and takes a `FontFace`, which an export
-    // running headless hasn't got. A face without one covers every character
-    // (the default in CSS, and what the browser says for it too). A real gate
-    // here also keeps non-intersecting faces out of exports entirely
+    if (this.unicodeRangeRegex) {
+      return this.unicodeRangeRegex;
+    }
     const unicodeRange = this.descriptors?.unicodeRange ?? "U+0-10FFFF";
 
-    // using \u{h} or \u{hhhhh} to match any number of hex digits,
-    // otherwise we would get an "Invalid Unicode escape" error
-    // e.g. U+0-1007F -> \u{0}-\u{1007F}
     const unicodeRangeRegex = unicodeRange
       .split(",")
       .map((range) => {
-        // a descriptor is the host's own text, so every form CSS takes:
-        // `U+26`, `u+0025-00ff`, and the wildcard `U+4??` (= U+400-4FF)
         const match = range
           .trim()
           .match(/^u\+([0-9a-f]*)(\?*)(?:-([0-9a-f]+))?$/i);
@@ -214,11 +209,11 @@ export class ExcalidrawFontFace {
       })
       .join("");
 
-    // (an empty class would be a syntax error - nothing valid matches nothing)
-    return new RegExp(
+    this.unicodeRangeRegex = new RegExp(
       unicodeRangeRegex ? `[${unicodeRangeRegex}]` : "(?!)",
       "u",
     );
+    return this.unicodeRangeRegex;
   }
 
   private static createUrls(uri: string): URL[] | DataURL[] {
@@ -265,21 +260,16 @@ export class ExcalidrawFontFace {
 
   private static getFormat(url: URL | DataURL) {
     if (!(url instanceof URL)) {
-      // format is irrelevant for data url
       return "";
     }
 
-    try {
-      const parts = new URL(url).pathname.split(".");
+    const parts = url.pathname.split(".");
 
-      if (parts.length === 1) {
-        return "";
-      }
-
-      return `format('${parts.pop()}')`;
-    } catch (error) {
+    if (parts.length === 1) {
       return "";
     }
+
+    return `format('${parts.pop()}')`;
   }
 
   private static normalizeBaseUrl(baseUrl: string) {

@@ -565,34 +565,29 @@ const restoreElementWithProperties = <
     ...extra,
   } as unknown as T;
 
-  // strip legacy props (migrated in previous steps)
-  delete ret.strokeSharpness;
-  delete ret.boundElementIds;
-  // not an element prop, but used to leak onto linear elements
-  delete ret.moveMidPointsWithElement;
+  if ("strokeSharpness" in ret) {
+    delete ret.strokeSharpness;
+  }
+  if ("boundElementIds" in ret) {
+    delete ret.boundElementIds;
+  }
+  if ("moveMidPointsWithElement" in ret) {
+    delete ret.moveMidPointsWithElement;
+  }
 
   return ret;
 };
 
 export const restoreElement = (
-  /** element to be restored */
   element: Exclude<ExcalidrawElement, ExcalidrawSelectionElement>,
-  /** all elements to be restored */
   targetElementsMap: Readonly<ElementsMap>,
-  /** used for additional context */
   existingElementsMap: Readonly<ElementsMap> | null | undefined,
   opts?: {
     deleteInvisibleElements?: boolean;
   },
 ): typeof element | null => {
-  element = { ...element };
-
   switch (element.type) {
     case "text":
-      // temp fix: cleanup legacy obsidian-excalidraw attribute else it'll
-      // conflict when porting between the apps
-      delete (element as any).rawText;
-
       let fontSize = element.fontSize;
       let fontFamily = restoreFontFamily(element.fontFamily);
       if ("font" in element) {
@@ -623,12 +618,14 @@ export const restoreElement = (
         labelPosition: isFiniteNumber(element.labelPosition)
           ? clamp(element.labelPosition, 0, 1)
           : null,
-        // only meaningful for sticky note labels; reconciled against the
-        // container in `restoreStickyNotes` once bindings are repaired
         baseFontSize: isFiniteNumber(element.baseFontSize)
           ? normalizeStickyNoteFontSize(element.baseFontSize)
           : null,
       });
+
+      if ("rawText" in element) {
+        delete (element as any).rawText;
+      }
 
       // if empty text, mark as deleted. We keep in array
       // for data integrity purposes (collab etc.)
@@ -762,12 +759,15 @@ export const restoreElement = (
           })
         : restoreElementWithProperties(element as ExcalidrawArrowElement, base);
 
-      const normalizedRestoredElement = {
-        ...restoredElement,
-        ...LinearElementEditor.getNormalizeElementPointsAndCoords(
-          restoredElement,
-        ),
-      };
+      const normalizedRestoredElement =
+        restoredElement.points[0][0] !== 0 || restoredElement.points[0][1] !== 0
+          ? {
+              ...restoredElement,
+              ...LinearElementEditor.getNormalizeElementPointsAndCoords(
+                restoredElement,
+              ),
+            }
+          : restoredElement;
 
       return handleOversizedLinearElements(normalizedRestoredElement);
     }
@@ -1069,23 +1069,33 @@ export const restoreElements = <T extends ExcalidrawElement>(
     >;
   }
 
-  // repair binding. Mutates elements.
   const restoredElementsMap = arrayToMap(restoredElements);
+  let hasStickyNotes = false;
+  let hasBoundText = false;
+  let hasElbowArrows = false;
+
   for (const element of restoredElements) {
+    if (
+      element.type === "stickynote" ||
+      (isTextElement(element) && element.baseFontSize !== null)
+    ) {
+      hasStickyNotes = true;
+    }
+
     if (element.frameId) {
       repairFrameMembership(element, restoredElementsMap);
     }
 
     if (isTextElement(element) && element.containerId) {
+      hasBoundText = true;
       repairBoundElement(element, restoredElementsMap);
-    } else if (element.boundElements) {
+    } else if (element.boundElements?.length) {
       repairContainerElement(element, restoredElementsMap);
     }
 
     if (
       opts.refreshDimensions &&
       isTextElement(element) &&
-      // sticky labels are refitted together with their note below
       !isStickyNoteBoundText(element, restoredElementsMap)
     ) {
       Object.assign(
@@ -1099,6 +1109,9 @@ export const restoreElements = <T extends ExcalidrawElement>(
     }
 
     if (isLinearElement(element)) {
+      if (isElbowArrow(element)) {
+        hasElbowArrows = true;
+      }
       if (
         element.startBinding &&
         (!restoredElementsMap.has(element.startBinding.elementId) ||
@@ -1116,14 +1129,23 @@ export const restoreElements = <T extends ExcalidrawElement>(
     }
   }
 
-  restoreStickyNotes(restoredElements, restoredElementsMap, {
-    refreshDimensions: !!opts.refreshDimensions,
-  });
+  if (hasStickyNotes) {
+    restoreStickyNotes(restoredElements, restoredElementsMap, {
+      refreshDimensions: !!opts.refreshDimensions,
+    });
+  }
 
-  const repairedElements = repairBoundTextElementOrder(restoredElements);
+  const repairedElements = hasBoundText
+    ? repairBoundTextElementOrder(restoredElements)
+    : restoredElements;
 
-  // NOTE (mtolmacs): Temporary fix for invalid/self-bound elbow arrows
-  // Need to iterate again so we have attached text nodes in elementsMap
+  if (!hasElbowArrows) {
+    return repairedElements as CombineBrandsIfNeeded<
+      T,
+      OrderedExcalidrawElement
+    >;
+  }
+
   return repairedElements.map((element) => {
     if (
       isElbowArrow(element) &&

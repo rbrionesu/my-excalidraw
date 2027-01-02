@@ -809,6 +809,7 @@ export class Fonts {
       const characters = Fonts.getCharacters(charsPerFamily, familyWithCJK);
 
       if (containsCJK(characters)) {
+        await fonts.registry.ensureXiaolaiLoaded();
         const family = FONT_FAMILY_FALLBACKS[CJK_HAND_DRAWN_FALLBACK_FONT];
 
         // adding the same characters to the CJK handrawn family
@@ -835,19 +836,40 @@ export class Fonts {
     fontFamilies: FontFamily[],
     charsPerFamily: Record<FontFamily, Set<string>>,
   ) {
-    // add the registered font faces into `document.fonts` (if not added
-    // already) - built-ins wholesale, custom families only when asked for,
-    // so that loading a scene doesn't install every custom font on the page
-    for (const [family, { fontFaces, metadata }] of this.registry.registered) {
-      if (isCustomFontFamily(family) && !fontFamilies.includes(family)) {
-        continue;
+    const familiesToInstall = new Set<FontFamily>(fontFamilies);
+    let needsXiaolai = false;
+
+    for (const family of fontFamilies) {
+      for (const fallbackName of getFontFamilyFallbacks(family)) {
+        if (fallbackName === CJK_HAND_DRAWN_FALLBACK_FONT) {
+          const chars = Fonts.getCharacters(charsPerFamily, family);
+          if (containsCJK(chars)) {
+            needsXiaolai = true;
+            familiesToInstall.add(
+              FONT_FAMILY_FALLBACKS[CJK_HAND_DRAWN_FALLBACK_FONT],
+            );
+          }
+        } else if (fallbackName in FONT_FAMILY_FALLBACKS) {
+          familiesToInstall.add(
+            FONT_FAMILY_FALLBACKS[
+              fallbackName as keyof typeof FONT_FAMILY_FALLBACKS
+            ],
+          );
+        }
       }
-      // skip registering font faces for local fonts (i.e. Helvetica)
-      if (metadata.local) {
+    }
+
+    if (needsXiaolai) {
+      await this.registry.ensureXiaolaiLoaded();
+    }
+
+    for (const family of familiesToInstall) {
+      const entry = this.registry.registered.get(family);
+      if (!entry || entry.metadata.local) {
         continue;
       }
 
-      this.registry.installFontFaces(fontFaces, this.fontFaceSet);
+      this.registry.installFontFaces(entry.fontFaces, this.fontFaceSet);
     }
 
     if (!this.fontFaceSet) {

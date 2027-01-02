@@ -96,6 +96,8 @@ export const setLanguage = async (lang: Language) => {
 
   if (lang.code.startsWith(TEST_LANG_CODE)) {
     currentLangData = {};
+  } else if (lang.code === defaultLang.code) {
+    currentLangData = fallbackLangData;
   } else {
     try {
       currentLangData = await import(`./locales/${currentLang.code}.json`);
