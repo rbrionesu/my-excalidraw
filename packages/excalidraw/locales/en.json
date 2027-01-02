@@ -67,7 +67,10 @@
     "filterByTag": "Filter by tag {{tag}}",
     "tagSuggestions": "Existing tags",
     "save": "Save",
-    "matchInBoard": "Matched in board"
+    "matchInBoard": "Matched in board",
+    "exportAll": "Export all",
+    "exportingAll": "Exporting...",
+    "exportError": "Couldn’t export boards. Please try again."
   },
   "labels": {
     "paste": "Paste",

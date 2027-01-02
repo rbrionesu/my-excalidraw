@@ -13,6 +13,7 @@ import {
   DuplicateIcon,
   PlusIcon,
   TrashIcon,
+  downloadIcon,
   pencilIcon,
   searchIcon,
   tablerCheckIcon,
@@ -29,6 +30,7 @@ import React, {
 } from "react";
 
 import { STORAGE_KEYS } from "../app_constants";
+import { exportAllBoards } from "../data/boardExport";
 import {
   DEFAULT_BOARD_ID,
   getAllBoardTags,
@@ -41,7 +43,15 @@ import { BoardThumbnail } from "./BoardThumbnail";
 
 import "./BoardMenu.scss";
 
+import type { ActiveBoardExportScene } from "../data/boardExport";
 import type { Board } from "../data/boards";
+
+export type BoardExportOptions = {
+  activeBoard: ActiveBoardExportScene;
+  getDefaultBoardName: (number: number) => string;
+  ownerDocument: Document;
+  ownerWindow: Window & typeof globalThis;
+};
 
 export type BoardMenuProps = {
   boards: readonly Board[];
@@ -52,6 +62,7 @@ export type BoardMenuProps = {
   onRename: (id: string, name: string) => boolean;
   onSetTags: (id: string, tags: string[]) => boolean;
   onDelete: (id: string) => boolean;
+  onExportAll?: (options: BoardExportOptions) => Promise<boolean>;
 };
 
 const MAX_VISIBLE_CARD_TAGS = 3;
@@ -337,6 +348,7 @@ const BoardPicker = ({
   onRename,
   onSetTags,
   onDelete,
+  onExportAll,
 }: BoardMenuProps) => {
   const { t } = useI18n();
   const app = useApp();
@@ -345,6 +357,7 @@ const BoardPicker = ({
   const root = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const inlineInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
   const mobile = useEditorInterface().formFactor === "phone";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -356,7 +369,15 @@ const BoardPicker = ({
   const [tagDraft, setTagDraft] = useState("");
   const [inlineTagBoardId, setInlineTagBoardId] = useState<string | null>(null);
   const [inlineTagDraft, setInlineTagDraft] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<"storage" | "export" | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const allTags = useMemo(() => getAllBoardTags(boards), [boards]);
   const activeSelectedTags = useMemo(() => {
@@ -374,7 +395,7 @@ const BoardPicker = ({
   }, [activeSelectedTags, selectedTags.length]);
 
   const showDialog = (action: BoardDialog) => {
-    setFailed(false);
+    setError(null);
     setInlineTagBoardId(null);
     setInlineTagDraft("");
     setTagDraft("");
@@ -401,7 +422,7 @@ const BoardPicker = ({
     setTagDraft("");
     setInlineTagBoardId(null);
     setInlineTagDraft("");
-    setFailed(false);
+    setError(null);
   }, []);
   const dismiss = useCallback(() => {
     close();
@@ -471,7 +492,7 @@ const BoardPicker = ({
   const cancelDialog = () => {
     setDialog(null);
     setTagDraft("");
-    setFailed(false);
+    setError(null);
   };
 
   const submit = (action: BoardDialog) => {
@@ -504,9 +525,9 @@ const BoardPicker = ({
     rename: t("boards.rename"),
     delete: t("boards.delete"),
   };
-  const warning = failed && (
+  const warning = error && (
     <div role="alert" className="board-menu-error">
-      {t("boards.storageError")}
+      {error === "export" ? t("boards.exportError") : t("boards.storageError")}
     </div>
   );
   const disabled =
@@ -553,10 +574,10 @@ const BoardPicker = ({
 
   const updateInlineTags = (board: Board, nextTags: string[]) => {
     if (onSetTags(board.id, nextTags)) {
-      setFailed(false);
+      setError(null);
       return true;
     }
-    setFailed(true);
+    setError("storage");
     return false;
   };
 
@@ -579,9 +600,57 @@ const BoardPicker = ({
   };
 
   const openInlineTagEditor = (boardId: string) => {
-    setFailed(false);
+    setError(null);
     setInlineTagBoardId(boardId);
     setInlineTagDraft("");
+  };
+
+  const handleExportAll = async () => {
+    if (exporting || !boards.length) {
+      return;
+    }
+    setError(null);
+    setExporting(true);
+    try {
+      const options: BoardExportOptions = {
+        activeBoard: {
+          id: activeId,
+          elements: app.scene.getNonDeletedElements(),
+          appState: app.state,
+          files: app.files,
+        },
+        getDefaultBoardName: (number) => t("boards.defaultName", { number }),
+        ownerDocument: app.ownerDocument,
+        ownerWindow: app.ownerWindow,
+      };
+      const succeeded = onExportAll
+        ? await onExportAll(options)
+        : await exportAllBoards({
+            boards,
+            storage: options.ownerWindow.localStorage,
+            activeScene: options.activeBoard,
+            getDefaultBoardName: options.getDefaultBoardName,
+            ownerDocument: options.ownerDocument,
+            ownerWindow: options.ownerWindow,
+          });
+      if (!mountedRef.current) {
+        return;
+      }
+      if (succeeded) {
+        dismiss();
+      } else {
+        setError("export");
+      }
+    } catch (exportError) {
+      console.error(exportError);
+      if (mountedRef.current) {
+        setError("export");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setExporting(false);
+      }
+    }
   };
 
   const hasFilters = Boolean(query.trim()) || activeSelectedTags.length > 0;
@@ -732,7 +801,7 @@ const BoardPicker = ({
                           if (active || onSelect(board.id)) {
                             dismiss();
                           } else {
-                            setFailed(true);
+                            setError("storage");
                           }
                         }}
                       >
@@ -952,6 +1021,20 @@ const BoardPicker = ({
                 <li className="board-empty">{t("search.noMatch")}</li>
               )}
             </ul>
+            <div className="board-footer">
+              <button
+                type="button"
+                className="board-export-all"
+                disabled={exporting || !boards.length}
+                aria-busy={exporting || undefined}
+                onClick={handleExportAll}
+              >
+                {downloadIcon}
+                <span>
+                  {exporting ? t("boards.exportingAll") : t("boards.exportAll")}
+                </span>
+              </button>
+            </div>
           </Island>
         </div>
       )}
@@ -973,7 +1056,7 @@ const BoardPicker = ({
               if (submit(dialog)) {
                 dismiss();
               } else {
-                setFailed(true);
+                setError("storage");
               }
             }}
           >

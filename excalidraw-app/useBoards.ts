@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 
 import { STORAGE_KEYS } from "./app_constants";
+import { exportAllBoards } from "./data/boardExport";
 import { applyBoardAction, DEFAULT_BOARD_ID, readBoards } from "./data/boards";
 import { boardSearchIndex } from "./data/boardSearch";
 import { LocalData } from "./data/LocalData";
 
-import type { BoardMenuProps } from "./components/BoardMenu";
+import type {
+  BoardExportOptions,
+  BoardMenuProps,
+} from "./components/BoardMenu";
 import type { BoardAction } from "./data/boards";
 
 const getBoardIdFromStorageKey = (
@@ -113,5 +117,14 @@ export const useBoards = (view: Window): BoardMenuProps => {
     onSetTags: (id: string, tags: string[]) =>
       run({ type: "setTags", id, tags }),
     onDelete: (id: string) => run({ type: "delete", id }),
+    onExportAll: (options: BoardExportOptions) =>
+      exportAllBoards({
+        boards,
+        storage: options.ownerWindow.localStorage,
+        activeScene: options.activeBoard,
+        getDefaultBoardName: options.getDefaultBoardName,
+        ownerDocument: options.ownerDocument,
+        ownerWindow: options.ownerWindow,
+      }),
   };
 };

@@ -1,9 +1,11 @@
+import { resolvablePromise } from "@excalidraw/common";
 import { Excalidraw } from "@excalidraw/excalidraw";
 import { newTextElement } from "@excalidraw/element";
 import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@excalidraw/excalidraw/tests/test-utils";
 
@@ -24,6 +26,7 @@ const renderMenu = async (
     onSelect?: ReturnType<typeof vi.fn>;
     onSetTags?: ReturnType<typeof vi.fn>;
     onCreate?: ReturnType<typeof vi.fn>;
+    onExportAll?: ReturnType<typeof vi.fn>;
   },
 ) => {
   const onSelect = options?.onSelect ?? vi.fn().mockReturnValue(true);
@@ -31,6 +34,7 @@ const renderMenu = async (
   const onDuplicate = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
   const onSetTags = options?.onSetTags ?? vi.fn().mockReturnValue(true);
   const onDelete = vi.fn();
+  const onExportAll = options?.onExportAll ?? vi.fn().mockResolvedValue(true);
   const defaultBoard: Board = options?.defaultTags
     ? { id: "default", name: "", tags: options.defaultTags }
     : { id: "default", name: "" };
@@ -50,6 +54,7 @@ const renderMenu = async (
         onDuplicate={onDuplicate}
         onSetTags={onSetTags}
         onDelete={onDelete}
+        onExportAll={onExportAll}
       />
     </Excalidraw>,
   );
@@ -57,7 +62,7 @@ const renderMenu = async (
     name: langCode === "es-ES" ? "Tableros" : "Boards",
   });
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
-  return { onSelect, onCreate, onDuplicate, onSetTags, onDelete };
+  return { onSelect, onCreate, onDuplicate, onSetTags, onDelete, onExportAll };
 };
 
 afterEach(() => {
@@ -434,5 +439,63 @@ describe("BoardMenu", () => {
     expect(
       within(deckRow).getByRole("button", { name: "Remove tag Q1" }),
     ).toBeVisible();
+  });
+
+  it.each([
+    ["en", "Export all"],
+    ["es-ES", "Exportar todos"],
+  ] as const)(
+    "renders the export all button in the footer in %s",
+    async (language, label) => {
+      await renderMenu([], language);
+      const exportButton = await screen.findByRole("button", { name: label });
+      expect(exportButton).toBeVisible();
+      const footer = exportButton.closest(".board-footer");
+      expect(footer).not.toBeNull();
+      expect(
+        footer?.previousElementSibling?.classList.contains("board-list"),
+      ).toBe(true);
+    },
+  );
+
+  it("shows busy state during export, reports failures, and dismisses on successful retry", async () => {
+    const pendingExport = resolvablePromise<boolean>();
+    const onExportAll = vi
+      .fn()
+      .mockReturnValueOnce(pendingExport)
+      .mockResolvedValueOnce(true);
+    await renderMenu([{ id: "other", name: "Ideas" }], "en", { onExportAll });
+
+    const exportButton = screen.getByRole("button", { name: "Export all" });
+    fireEvent.click(exportButton);
+
+    expect(onExportAll).toHaveBeenCalledTimes(1);
+    expect(onExportAll.mock.calls[0][0]).toMatchObject({
+      activeBoard: { id: "default" },
+      ownerDocument: document,
+      ownerWindow: window,
+    });
+    expect(onExportAll.mock.calls[0][0].getDefaultBoardName(1)).toBe("Board 1");
+
+    const busyButton = screen.getByRole("button", { name: "Exporting..." });
+    expect(busyButton).toBeDisabled();
+    expect(busyButton).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(busyButton);
+    expect(onExportAll).toHaveBeenCalledTimes(1);
+
+    pendingExport.resolve(false);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t export boards. Please try again.",
+    );
+    const retryButton = screen.getByRole("button", { name: "Export all" });
+    expect(retryButton).toBeEnabled();
+    expect(screen.getByRole("dialog", { name: "Boards" })).toBeVisible();
+
+    fireEvent.click(retryButton);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Boards" })).toBeNull();
+    });
+    expect(onExportAll).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Boards" })).toHaveFocus();
   });
 });

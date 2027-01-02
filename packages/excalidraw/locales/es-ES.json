@@ -67,7 +67,10 @@
     "filterByTag": "Filtrar por etiqueta {{tag}}",
     "tagSuggestions": "Etiquetas existentes",
     "save": "Guardar",
-    "matchInBoard": "Coincidencia en el tablero"
+    "matchInBoard": "Coincidencia en el tablero",
+    "exportAll": "Exportar todos",
+    "exportingAll": "Exportando...",
+    "exportError": "No se han podido exportar los tableros. Vuelve a intentarlo."
   },
   "labels": {
     "paste": "Pegar",

@@ -10,15 +10,18 @@ import { STORAGE_KEYS } from "../app_constants";
 
 import { boardKey, DEFAULT_BOARD_ID } from "./boards";
 
-export const importFromLocalStorage = (boardId: string = DEFAULT_BOARD_ID) => {
+export const importFromLocalStorage = (
+  boardId: string = DEFAULT_BOARD_ID,
+  storage: Storage = localStorage,
+) => {
   let savedElements = null;
   let savedState = null;
 
   try {
-    savedElements = localStorage.getItem(
+    savedElements = storage.getItem(
       boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, boardId),
     );
-    savedState = localStorage.getItem(
+    savedState = storage.getItem(
       boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, boardId),
     );
   } catch (error: any) {

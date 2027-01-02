@@ -1,5 +1,9 @@
 import { UI } from "@excalidraw/excalidraw/tests/helpers/ui";
-import { newElement, newTextElement } from "@excalidraw/element";
+import {
+  newElement,
+  newImageElement,
+  newTextElement,
+} from "@excalidraw/element";
 import {
   act,
   fireEvent,
@@ -8,10 +12,17 @@ import {
   waitFor,
   within,
 } from "@excalidraw/excalidraw/tests/test-utils";
+import { createStore, setMany } from "idb-keyval";
+
+import type { BinaryFileData, FileId } from "@excalidraw/element/types";
 
 import ExcalidrawApp from "../App";
 import { STORAGE_KEYS } from "../app_constants";
 import { LocalData } from "../data/LocalData";
+import {
+  buildBoardExportFilename,
+  createZipArchive,
+} from "../data/boardExport";
 import { boardSearchIndex, writeBoardSearchText } from "../data/boardSearch";
 import {
   applyBoardAction,
@@ -49,6 +60,53 @@ const expectScene = async (...ids: string[]) => {
     expect(window.h.state.isLoading).toBe(false);
     expect(window.h.elements.map(({ id }) => id)).toEqual(ids);
   });
+};
+
+const readBlobBytes = async (blob: Blob): Promise<Uint8Array> => {
+  if (typeof blob.arrayBuffer === "function") {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+};
+
+const parseZipArchive = (bytes: Uint8Array): Map<string, string> => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder();
+  const entries = new Map<string, string>();
+  const eocdOffset = bytes.byteLength - 22;
+  expect(view.getUint32(eocdOffset, true)).toBe(0x06054b50);
+  const entryCount = view.getUint16(eocdOffset + 10, true);
+  let centralOffset = view.getUint32(eocdOffset + 16, true);
+
+  for (let i = 0; i < entryCount; i++) {
+    expect(view.getUint32(centralOffset, true)).toBe(0x02014b50);
+    const compressedSize = view.getUint32(centralOffset + 20, true);
+    const uncompressedSize = view.getUint32(centralOffset + 24, true);
+    const nameLength = view.getUint16(centralOffset + 28, true);
+    const extraLength = view.getUint16(centralOffset + 30, true);
+    const commentLength = view.getUint16(centralOffset + 32, true);
+    const localOffset = view.getUint32(centralOffset + 42, true);
+    const name = decoder.decode(
+      bytes.subarray(centralOffset + 46, centralOffset + 46 + nameLength),
+    );
+    expect(compressedSize).toBe(uncompressedSize);
+    expect(view.getUint32(localOffset, true)).toBe(0x04034b50);
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
+    const content = decoder.decode(
+      bytes.subarray(dataOffset, dataOffset + uncompressedSize),
+    );
+    entries.set(name, content);
+    centralOffset += 46 + nameLength + extraLength + commentLength;
+  }
+
+  return entries;
 };
 
 afterEach(() => {
@@ -345,5 +403,200 @@ describe("Local boards", () => {
     expect(
       screen.getByRole("button", { name: "Filter by tag SyncedTag" }),
     ).toBeVisible();
+  });
+
+  it("sanitizes and deduplicates board export filenames and builds valid UTF-8 ZIP archives", () => {
+    const used = new Set<string>();
+    expect(buildBoardExportFilename("Ideas / Q1*", 0, used)).toBe(
+      "Ideas - Q1-.excalidraw",
+    );
+    expect(buildBoardExportFilename("ideas / q1*", 1, used)).toBe(
+      "ideas - q1- (2).excalidraw",
+    );
+    expect(buildBoardExportFilename("CON", 2, used)).toBe("CON_.excalidraw");
+    expect(buildBoardExportFilename("...", 3, used)).toBe("board-4.excalidraw");
+
+    const encoder = new TextEncoder();
+    const archive = createZipArchive([
+      { name: "Diseño.excalidraw", data: encoder.encode('{"ok":true}') },
+    ]);
+    const parsed = parseZipArchive(archive);
+    expect(parsed.get("Diseño.excalidraw")).toBe('{"ok":true}');
+  });
+
+  it("flushes active edits and exports all boards with metadata, appState, and IndexedDB images as a ZIP", async () => {
+    const inactiveId = applyBoardAction(localStorage, DEFAULT_BOARD_ID, {
+      type: "create",
+      name: "Architecture: Q1",
+      tags: ["Work", "Backend"],
+    })!.activeId;
+    const duplicateNameId = applyBoardAction(localStorage, DEFAULT_BOARD_ID, {
+      type: "create",
+      name: "Architecture: Q1",
+      tags: ["Copy"],
+    })!.activeId;
+    applyBoardAction(localStorage, DEFAULT_BOARD_ID, {
+      type: "setTags",
+      id: DEFAULT_BOARD_ID,
+      tags: ["Active"],
+    });
+
+    const inactiveFileId = "inactive-img" as FileId;
+    const unusedFileId = "unused-img" as FileId;
+    const inactiveImage = newImageElement({
+      type: "image",
+      x: 20,
+      y: 30,
+      fileId: inactiveFileId,
+    });
+    const inactiveText = newTextElement({
+      x: 50,
+      y: 60,
+      text: "Persisted board text",
+    });
+    localStorage.setItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, inactiveId),
+      JSON.stringify([inactiveImage, inactiveText]),
+    );
+    localStorage.setItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE, inactiveId),
+      JSON.stringify({ viewBackgroundColor: "#f8f9fa", gridModeEnabled: true }),
+    );
+    localStorage.setItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, duplicateNameId),
+      JSON.stringify([newElement({ type: "ellipse", x: 5, y: 5 })]),
+    );
+
+    const inactiveFileData: BinaryFileData = {
+      id: inactiveFileId,
+      created: 1700000000000,
+      mimeType: "image/png",
+      dataURL:
+        "data:image/png;base64,iVBORw0KGgo=" as BinaryFileData["dataURL"],
+    };
+    const unusedFileData: BinaryFileData = {
+      id: unusedFileId,
+      created: 1700000000001,
+      mimeType: "image/png",
+      dataURL: "data:image/png;base64,AAAA" as BinaryFileData["dataURL"],
+    };
+    const filesStore = createStore("files-db", "files-store");
+    await setMany(
+      [
+        [inactiveFileId, inactiveFileData],
+        [unusedFileId, unusedFileData],
+      ],
+      filesStore,
+    );
+
+    sessionStorage.setItem(STORAGE_KEYS.ACTIVE_BOARD, DEFAULT_BOARD_ID);
+    await render(<ExcalidrawApp />);
+    const activeRect = UI.createElement("rectangle", { size: 120 });
+
+    const flushSpy = vi.spyOn(LocalData, "flushSave");
+    let capturedBlob: Blob | null = null;
+    let capturedDownload = "";
+    const createObjectURL = vi
+      .spyOn(window.URL, "createObjectURL")
+      .mockImplementation((obj: Blob | MediaSource) => {
+        capturedBlob = obj as Blob;
+        return "blob:export-all-test";
+      });
+    const revokeObjectURL = vi
+      .spyOn(window.URL, "revokeObjectURL")
+      .mockImplementation(() => {});
+    const anchorClick = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        capturedDownload = this.download;
+      });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Boards" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Export all" }));
+
+    await waitFor(() => {
+      expect(anchorClick).toHaveBeenCalledTimes(1);
+    });
+    expect(flushSpy).toHaveBeenCalled();
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(capturedDownload).toMatch(
+      /^excalidraw-boards-\d{4}-\d{2}-\d{2}\.zip$/,
+    );
+    expect(capturedBlob).not.toBeNull();
+    expect(capturedBlob!.type).toBe("application/zip");
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS)!),
+    ).toMatchObject([{ id: activeRect.id }]);
+
+    const zipEntries = parseZipArchive(await readBlobBytes(capturedBlob!));
+    expect([...zipEntries.keys()].sort()).toEqual([
+      "Architecture- Q1 (2).excalidraw",
+      "Architecture- Q1.excalidraw",
+      "Board 1.excalidraw",
+      "boards.json",
+    ]);
+
+    const manifest = JSON.parse(zipEntries.get("boards.json")!);
+    expect(manifest).toMatchObject({
+      type: "excalidraw/boards-export",
+      version: 1,
+      boards: [
+        {
+          id: DEFAULT_BOARD_ID,
+          name: "Board 1",
+          tags: ["Active"],
+          file: "Board 1.excalidraw",
+        },
+        {
+          id: inactiveId,
+          name: "Architecture: Q1",
+          tags: ["Work", "Backend"],
+          file: "Architecture- Q1.excalidraw",
+        },
+        {
+          id: duplicateNameId,
+          name: "Architecture: Q1",
+          tags: ["Copy"],
+          file: "Architecture- Q1 (2).excalidraw",
+        },
+      ],
+    });
+
+    const board1 = JSON.parse(zipEntries.get("Board 1.excalidraw")!);
+    expect(board1).toMatchObject({
+      type: "excalidraw",
+      version: 2,
+      elements: [{ id: activeRect.id }],
+      files: {},
+    });
+
+    const archBoard = JSON.parse(
+      zipEntries.get("Architecture- Q1.excalidraw")!,
+    );
+    expect(archBoard).toMatchObject({
+      type: "excalidraw",
+      version: 2,
+      appState: {
+        viewBackgroundColor: "#f8f9fa",
+        gridModeEnabled: true,
+      },
+      elements: [{ id: inactiveImage.id }, { id: inactiveText.id }],
+      files: {
+        [inactiveFileId]: inactiveFileData,
+      },
+    });
+    expect(archBoard.files[unusedFileId]).toBeUndefined();
+
+    const copyBoard = JSON.parse(
+      zipEntries.get("Architecture- Q1 (2).excalidraw")!,
+    );
+    expect(copyBoard).toMatchObject({
+      type: "excalidraw",
+      version: 2,
+      files: {},
+    });
+    expect(copyBoard.elements).toHaveLength(1);
+    expect(copyBoard.elements[0].type).toBe("ellipse");
+    expect(revokeObjectURL).not.toHaveBeenCalled();
   });
 });
