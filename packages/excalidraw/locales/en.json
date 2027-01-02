@@ -57,7 +57,17 @@
     "create": "Create",
     "rename": "Rename",
     "delete": "Delete",
-    "storageError": "Couldn’t save board changes. Check your browser’s storage and try again."
+    "storageError": "Couldn’t save board changes. Check your browser’s storage and try again.",
+    "tags": "Tags",
+    "editTags": "Edit tags",
+    "tagsPlaceholder": "Add a tag...",
+    "addTag": "Add tag",
+    "removeTag": "Remove tag {{tag}}",
+    "allTags": "All",
+    "filterByTag": "Filter by tag {{tag}}",
+    "tagSuggestions": "Existing tags",
+    "save": "Save",
+    "matchInBoard": "Matched in board"
   },
   "labels": {
     "paste": "Paste",

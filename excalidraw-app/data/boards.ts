@@ -2,9 +2,54 @@ import { randomId } from "@excalidraw/common";
 
 import { STORAGE_KEYS } from "../app_constants";
 
-export type Board = { id: string; name: string };
+export type Board = { id: string; name: string; tags?: string[] };
 
 export const DEFAULT_BOARD_ID = "default";
+
+export const MAX_BOARD_TAG_LENGTH = 32;
+
+export const normalizeBoardTag = (tag: string): string =>
+  tag
+    .trim()
+    .replace(/^#+\s*/, "")
+    .replace(/\s+/g, " ")
+    .slice(0, MAX_BOARD_TAG_LENGTH)
+    .trim();
+
+export const normalizeBoardTags = (tags?: readonly string[]): string[] => {
+  if (!tags?.length) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of tags) {
+    const tag = normalizeBoardTag(raw);
+    if (!tag) {
+      continue;
+    }
+    const key = tag.toLocaleLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(tag);
+    }
+  }
+  return result;
+};
+
+export const getAllBoardTags = (boards: readonly Board[]): string[] =>
+  normalizeBoardTags(boards.flatMap((board) => board.tags ?? [])).sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+
+const withTags = (
+  board: { id: string; name: string },
+  tags?: readonly string[],
+): Board => {
+  const normalized = normalizeBoardTags(tags);
+  return normalized.length
+    ? { id: board.id, name: board.name, tags: normalized }
+    : { id: board.id, name: board.name };
+};
 
 export const boardKey = (key: string, id: string) =>
   id === DEFAULT_BOARD_ID ? key : `${key}:${id}`;
@@ -41,11 +86,14 @@ export const readBoards = (storage: Storage): Board[] => {
         (board) =>
           typeof board?.id === "string" &&
           board.id &&
-          typeof board.name === "string",
+          typeof board.name === "string" &&
+          (board.tags === undefined ||
+            (Array.isArray(board.tags) &&
+              board.tags.every((tag: unknown) => typeof tag === "string"))),
       ) &&
       new Set(boards.map(({ id }) => id)).size === boards.length
     ) {
-      return boards;
+      return boards.map((board) => withTags(board, board.tags));
     }
   } catch (error) {
     console.warn(error);
@@ -62,6 +110,7 @@ export const clearBoard = (storage: Storage, id: string) => {
     STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
     STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
     STORAGE_KEYS.VERSION_DATA_STATE,
+    STORAGE_KEYS.BOARD_SEARCH_TEXT,
   ]) {
     storage.removeItem(boardKey(key, id));
   }
@@ -69,8 +118,10 @@ export const clearBoard = (storage: Storage, id: string) => {
 
 export type BoardAction =
   | { type: "select" | "delete"; id: string }
-  | { type: "rename" | "duplicate"; id: string; name: string }
-  | { type: "create"; name: string };
+  | { type: "rename"; id: string; name: string }
+  | { type: "duplicate"; id: string; name: string; tags?: string[] }
+  | { type: "create"; name: string; tags?: string[] }
+  | { type: "setTags"; id: string; tags: string[] };
 
 export const applyBoardAction = (
   storage: Storage,
@@ -94,12 +145,23 @@ export const applyBoardAction = (
     case "create":
     case "duplicate": {
       const id = randomId();
-      boards.push({ id, name: action.name.trim() });
+      const source =
+        action.type === "duplicate"
+          ? boards.find((board) => board.id === action.id)
+          : undefined;
+      const tags =
+        action.type === "duplicate"
+          ? action.tags !== undefined
+            ? action.tags
+            : source?.tags
+          : action.tags;
+      boards.push(withTags({ id, name: action.name.trim() }, tags));
       try {
         if (action.type === "duplicate") {
           for (const key of [
             STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
             STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
+            STORAGE_KEYS.BOARD_SEARCH_TEXT,
           ]) {
             const value = storage.getItem(boardKey(key, action.id));
             if (value !== null) {
@@ -118,6 +180,14 @@ export const applyBoardAction = (
     case "rename":
       boards = boards.map((board) =>
         board.id === action.id ? { ...board, name: action.name.trim() } : board,
+      );
+      saveBoards();
+      break;
+    case "setTags":
+      boards = boards.map((board) =>
+        board.id === action.id
+          ? withTags({ id: board.id, name: board.name }, action.tags)
+          : board,
       );
       saveBoards();
       break;

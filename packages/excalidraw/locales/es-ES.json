@@ -57,7 +57,17 @@
     "create": "Crear",
     "rename": "Renombrar",
     "delete": "Eliminar",
-    "storageError": "No se han podido guardar los cambios en los tableros. Comprueba el almacenamiento del navegador y vuelve a intentarlo."
+    "storageError": "No se han podido guardar los cambios en los tableros. Comprueba el almacenamiento del navegador y vuelve a intentarlo.",
+    "tags": "Etiquetas",
+    "editTags": "Editar etiquetas",
+    "tagsPlaceholder": "Añadir etiqueta...",
+    "addTag": "Añadir etiqueta",
+    "removeTag": "Quitar etiqueta {{tag}}",
+    "allTags": "Todos",
+    "filterByTag": "Filtrar por etiqueta {{tag}}",
+    "tagSuggestions": "Etiquetas existentes",
+    "save": "Guardar",
+    "matchInBoard": "Coincidencia en el tablero"
   },
   "labels": {
     "paste": "Pegar",

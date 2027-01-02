@@ -1,27 +1,54 @@
 import { Excalidraw } from "@excalidraw/excalidraw";
+import { newTextElement } from "@excalidraw/element";
 import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@excalidraw/excalidraw/tests/test-utils";
+
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { boardSearchIndex, writeBoardSearchText } from "../data/boardSearch";
 
 import { BoardMenu } from "./BoardMenu";
 
+import type { Board } from "../data/boards";
+
 const renderMenu = async (
-  additional: { id: string; name: string }[] = [],
+  additional: Board[] = [],
   langCode = "en",
+  options?: {
+    defaultTags?: string[];
+    elements?: ExcalidrawElement[];
+    onSelect?: ReturnType<typeof vi.fn>;
+    onSetTags?: ReturnType<typeof vi.fn>;
+    onCreate?: ReturnType<typeof vi.fn>;
+  },
 ) => {
+  const onSelect = options?.onSelect ?? vi.fn().mockReturnValue(true);
+  const onCreate = options?.onCreate ?? vi.fn().mockReturnValue(true);
   const onDuplicate = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+  const onSetTags = options?.onSetTags ?? vi.fn().mockReturnValue(true);
   const onDelete = vi.fn();
+  const defaultBoard: Board = options?.defaultTags
+    ? { id: "default", name: "", tags: options.defaultTags }
+    : { id: "default", name: "" };
   await render(
-    <Excalidraw langCode={langCode}>
+    <Excalidraw
+      langCode={langCode}
+      initialData={
+        options?.elements ? { elements: options.elements } : undefined
+      }
+    >
       <BoardMenu
         activeId="default"
-        boards={[{ id: "default", name: "" }, ...additional]}
-        onCreate={vi.fn()}
-        onSelect={vi.fn()}
+        boards={[defaultBoard, ...additional]}
+        onCreate={onCreate}
+        onSelect={onSelect}
         onRename={vi.fn()}
         onDuplicate={onDuplicate}
+        onSetTags={onSetTags}
         onDelete={onDelete}
       />
     </Excalidraw>,
@@ -30,8 +57,14 @@ const renderMenu = async (
     name: langCode === "es-ES" ? "Tableros" : "Boards",
   });
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
-  return { onDuplicate, onDelete };
+  return { onSelect, onCreate, onDuplicate, onSetTags, onDelete };
 };
+
+afterEach(() => {
+  boardSearchIndex.invalidate();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
 
 describe("BoardMenu", () => {
   it("toggles the floating picker and dismisses it on Escape or outside press", async () => {
@@ -66,8 +99,12 @@ describe("BoardMenu", () => {
   });
 
   it.each([
-    ["en", "Actions for Board 1", ["Rename", "Duplicate", "Delete"]],
-    ["es-ES", "Acciones de Tablero 1", ["Renombrar", "Duplicar", "Eliminar"]],
+    ["en", "Actions for Board 1", ["Rename", "Tags", "Duplicate", "Delete"]],
+    [
+      "es-ES",
+      "Acciones de Tablero 1",
+      ["Renombrar", "Etiquetas", "Duplicar", "Eliminar"],
+    ],
   ] as const)(
     "uses short board actions in %s",
     async (language, actions, labels) => {
@@ -80,7 +117,9 @@ describe("BoardMenu", () => {
   );
 
   it("keeps the edited copy name available to retry a failed save", async () => {
-    const { onDuplicate } = await renderMenu();
+    const { onDuplicate } = await renderMenu([], "en", {
+      defaultTags: ["Work"],
+    });
     fireEvent.click(
       await screen.findByRole("button", { name: "Actions for Board 1" }),
     );
@@ -88,9 +127,14 @@ describe("BoardMenu", () => {
     const input = await screen.findByRole("textbox", { name: "Board name" });
     expect(input).toHaveValue("Copy of Board 1");
     fireEvent.change(input, { target: { value: "  Sketch  " } });
+    const tagsInput = screen.getByRole("textbox", { name: "Tags" });
+    fireEvent.change(tagsInput, { target: { value: "Draft" } });
     const submit = screen.getByRole("button", { name: "Duplicate" });
     fireEvent.click(submit);
-    expect(onDuplicate).toHaveBeenCalledWith("default", "Sketch");
+    expect(onDuplicate).toHaveBeenCalledWith("default", "Sketch", [
+      "Work",
+      "Draft",
+    ]);
     expect(screen.getByRole("alert")).toBeInTheDocument();
     fireEvent.click(submit);
     expect(onDuplicate).toHaveBeenCalledTimes(2);
@@ -129,5 +173,266 @@ describe("BoardMenu", () => {
     expect(screen.getByText(/Delete “Ideas”/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith("other");
+  });
+
+  it("searches text inside inactive persisted boards and the active live scene", async () => {
+    writeBoardSearchText(
+      localStorage,
+      "other",
+      "Quarterly billing architecture",
+    );
+    await renderMenu([{ id: "other", name: "Architecture" }], "en", {
+      elements: [newTextElement({ x: 0, y: 0, text: "Live roadmap notes" })],
+    });
+    const search = await screen.findByRole("searchbox", {
+      name: "Search boards",
+    });
+
+    fireEvent.change(search, { target: { value: "billing" } });
+    expect(screen.queryByRole("button", { name: "Board 1" })).toBeNull();
+    const otherButton = screen.getByRole("button", { name: "Architecture" });
+    const otherSnippet = otherButton.querySelector(".board-match");
+    expect(otherSnippet?.textContent).toContain("billing");
+    expect(otherSnippet?.querySelector("mark")?.textContent).toBe("billing");
+
+    fireEvent.change(search, { target: { value: "roadmap" } });
+    expect(screen.queryByRole("button", { name: "Architecture" })).toBeNull();
+    const activeButton = screen.getByRole("button", { name: "Board 1" });
+    const activeSnippet = activeButton.querySelector(".board-match");
+    expect(activeSnippet?.querySelector("mark")?.textContent).toBe("roadmap");
+  });
+
+  it("filters boards by tag pills and combines tags with search queries", async () => {
+    await renderMenu(
+      [
+        { id: "b2", name: "Sprint Plan", tags: ["Work", "Design"] },
+        { id: "b3", name: "Vacation", tags: ["Personal"] },
+      ],
+      "en",
+      { defaultTags: ["Work"] },
+    );
+
+    const filterGroup = screen.getByRole("group", { name: "Tags" });
+    const allButton = within(filterGroup).getByRole("button", { name: "All" });
+    const workButton = within(filterGroup).getByRole("button", {
+      name: "Filter by tag Work",
+    });
+    const designButton = within(filterGroup).getByRole("button", {
+      name: "Filter by tag Design",
+    });
+
+    expect(allButton).toHaveTextContent("All");
+    expect(workButton).toHaveTextContent("#Work");
+    expect(designButton).toHaveTextContent("#Design");
+    expect(
+      within(
+        screen.getByRole("button", { name: "Sprint Plan" }).closest("li")!,
+      ).getByText("#Design"),
+    ).toBeVisible();
+
+    expect(allButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(workButton);
+    expect(workButton).toHaveAttribute("aria-pressed", "true");
+    expect(allButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Board 1" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sprint Plan" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Vacation" })).toBeNull();
+
+    fireEvent.click(designButton);
+    expect(screen.queryByRole("button", { name: "Board 1" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sprint Plan" })).toBeVisible();
+
+    const search = screen.getByRole("searchbox", { name: "Search boards" });
+    fireEvent.change(search, { target: { value: "vacation" } });
+    expect(screen.queryByRole("button", { name: "Sprint Plan" })).toBeNull();
+
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(allButton);
+    expect(allButton).toHaveTextContent("All");
+    expect(workButton).toHaveTextContent("#Work");
+    expect(designButton).toHaveTextContent("#Design");
+    expect(
+      within(
+        screen.getByRole("button", { name: "Sprint Plan" }).closest("li")!,
+      ).getByText("#Design"),
+    ).toBeVisible();
+
+    expect(allButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Vacation" })).toBeVisible();
+  });
+
+  it("edits tags via the Tags dialog including Enter, comma, removal, suggestions, pending draft, and retry", async () => {
+    const onSetTags = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    await renderMenu(
+      [{ id: "other", name: "Ideas", tags: ["Design", "Roadmap"] }],
+      "en",
+      { defaultTags: ["Work"], onSetTags },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Actions for Board 1" }),
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Tags" }));
+
+    const tagsInput = await screen.findByRole("textbox", { name: "Tags" });
+    expect(tagsInput).toHaveFocus();
+
+    fireEvent.change(tagsInput, { target: { value: "Backend" } });
+    fireEvent.keyDown(tagsInput, { key: "Enter" });
+    expect(tagsInput).toHaveValue("");
+
+    fireEvent.change(tagsInput, { target: { value: "API," } });
+    expect(tagsInput).toHaveValue("");
+
+    expect(screen.getByText("#Work")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Remove tag Work" }));
+    fireEvent.click(screen.getByRole("button", { name: "#Design" }));
+    fireEvent.change(tagsInput, { target: { value: "#Pending" } });
+
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    fireEvent.click(saveButton);
+    expect(onSetTags).toHaveBeenCalledWith("default", [
+      "Backend",
+      "API",
+      "Design",
+      "Pending",
+    ]);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.click(saveButton);
+    expect(onSetTags).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("creates a new board with tags", async () => {
+    const { onCreate } = await renderMenu([
+      { id: "other", name: "Ideas", tags: ["Work"] },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "New board" }));
+    const nameInput = await screen.findByRole("textbox", {
+      name: "Board name",
+    });
+    fireEvent.change(nameInput, { target: { value: "Architecture" } });
+    const tagsInput = screen.getByRole("textbox", { name: "Tags" });
+    fireEvent.change(tagsInput, { target: { value: "Core" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add tag" }));
+    fireEvent.click(screen.getByRole("button", { name: "#Work" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(onCreate).toHaveBeenCalledWith("Architecture", ["Core", "Work"]);
+  });
+
+  it("supports inline tag editing directly on board cards without switching boards", async () => {
+    const onSelect = vi.fn().mockReturnValue(true);
+    const onSetTags = vi.fn().mockReturnValue(true);
+    await renderMenu(
+      [
+        { id: "b2", name: "Deck", tags: ["Work"] },
+        { id: "b3", name: "Archive", tags: ["Design", "Roadmap"] },
+      ],
+      "en",
+      { onSelect, onSetTags },
+    );
+
+    const deckRow = screen.getByRole("button", { name: "Deck" }).closest("li")!;
+    fireEvent.click(within(deckRow).getByRole("button", { name: "Add tag" }));
+    expect(onSelect).not.toHaveBeenCalled();
+
+    const inlineInput = within(deckRow).getByRole("textbox", {
+      name: "Add tag",
+    });
+    expect(inlineInput).toHaveFocus();
+
+    fireEvent.change(inlineInput, { target: { value: "#slides" } });
+    fireEvent.keyDown(inlineInput, { key: "Enter" });
+    expect(onSetTags).toHaveBeenLastCalledWith("b2", ["Work", "slides"]);
+    expect(inlineInput).toHaveValue("");
+
+    fireEvent.click(within(deckRow).getByRole("button", { name: "#Design" }));
+    expect(onSetTags).toHaveBeenLastCalledWith("b2", ["Work", "Design"]);
+
+    fireEvent.click(
+      within(deckRow).getByRole("button", { name: "Remove tag Work" }),
+    );
+    expect(onSetTags).toHaveBeenLastCalledWith("b2", []);
+
+    fireEvent.keyDown(inlineInput, { key: "Escape" });
+    expect(
+      within(deckRow).queryByRole("textbox", { name: "Add tag" }),
+    ).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Boards" })).toBeVisible();
+
+    const search = screen.getByRole("searchbox", { name: "Search boards" });
+    fireEvent.change(search, { target: { value: "deck" } });
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("dialog", { name: "Boards" })).toBeVisible();
+  });
+
+  it("preserves inline tag draft on failed save and commits on blur when valid", async () => {
+    const onSetTags = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+    await renderMenu([{ id: "b2", name: "Deck" }], "en", { onSetTags });
+
+    const deckRow = screen.getByRole("button", { name: "Deck" }).closest("li")!;
+    fireEvent.click(within(deckRow).getByRole("button", { name: "Add tag" }));
+    const inlineInput = within(deckRow).getByRole("textbox", {
+      name: "Add tag",
+    });
+
+    fireEvent.change(inlineInput, { target: { value: "##notes" } });
+    fireEvent.keyDown(inlineInput, { key: "Enter" });
+    expect(onSetTags).toHaveBeenCalledWith("b2", ["notes"]);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(inlineInput).toHaveValue("##notes");
+
+    fireEvent.blur(inlineInput, { relatedTarget: null });
+    expect(onSetTags).toHaveBeenCalledTimes(2);
+    expect(
+      within(deckRow).queryByRole("textbox", { name: "Add tag" }),
+    ).toBeNull();
+  });
+
+  it("removes a tag in one click from a board card and expands overflow tags into inline editing", async () => {
+    const onSelect = vi.fn().mockReturnValue(true);
+    const onSetTags = vi.fn().mockReturnValue(true);
+    await renderMenu(
+      [
+        {
+          id: "b2",
+          name: "Deck",
+          tags: ["Work", "Design", "Roadmap", "Q1"],
+        },
+      ],
+      "en",
+      { onSelect, onSetTags },
+    );
+
+    const deckRow = screen.getByRole("button", { name: "Deck" }).closest("li")!;
+    fireEvent.click(
+      within(deckRow).getByRole("button", { name: "Remove tag Work" }),
+    );
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onSetTags).toHaveBeenCalledWith("b2", ["Design", "Roadmap", "Q1"]);
+    expect(
+      within(deckRow).queryByRole("textbox", { name: "Add tag" }),
+    ).toBeNull();
+
+    const overflowButton = within(deckRow).getByRole("button", {
+      name: "Edit tags",
+    });
+    expect(overflowButton).toHaveTextContent("+1");
+    expect(overflowButton).toHaveAttribute(
+      "title",
+      "Work, Design, Roadmap, Q1",
+    );
+    fireEvent.click(overflowButton);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(
+      within(deckRow).getByRole("textbox", { name: "Add tag" }),
+    ).toHaveFocus();
+    expect(
+      within(deckRow).getByRole("button", { name: "Remove tag Q1" }),
+    ).toBeVisible();
   });
 });

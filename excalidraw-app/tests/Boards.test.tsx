@@ -1,5 +1,5 @@
 import { UI } from "@excalidraw/excalidraw/tests/helpers/ui";
-import { newElement } from "@excalidraw/element";
+import { newElement, newTextElement } from "@excalidraw/element";
 import {
   act,
   fireEvent,
@@ -12,6 +12,7 @@ import {
 import ExcalidrawApp from "../App";
 import { STORAGE_KEYS } from "../app_constants";
 import { LocalData } from "../data/LocalData";
+import { boardSearchIndex, writeBoardSearchText } from "../data/boardSearch";
 import {
   applyBoardAction,
   boardKey,
@@ -52,6 +53,7 @@ const expectScene = async (...ids: string[]) => {
 
 afterEach(() => {
   LocalData.cancelSave();
+  boardSearchIndex.invalidate();
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -200,5 +202,148 @@ describe("Local boards", () => {
     expect(localStorage.getItem(boardKey(elements, DEFAULT_BOARD_ID))).toBe(
       "[]",
     );
+  });
+
+  it("creates tagged boards, searches text inside another board, and switches to it", async () => {
+    const otherId = applyBoardAction(localStorage, DEFAULT_BOARD_ID, {
+      type: "create",
+      name: "System Design",
+      tags: ["Work", "Backend"],
+    })!.activeId;
+    const textEl = newTextElement({
+      x: 10,
+      y: 20,
+      text: "PostgreSQL sharding strategy",
+    });
+    localStorage.setItem(
+      boardKey(STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS, otherId),
+      JSON.stringify([textEl]),
+    );
+    writeBoardSearchText(localStorage, otherId, "PostgreSQL sharding strategy");
+    sessionStorage.setItem(STORAGE_KEYS.ACTIVE_BOARD, DEFAULT_BOARD_ID);
+
+    await render(<ExcalidrawApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Boards" }));
+
+    const search = await screen.findByRole("searchbox", {
+      name: "Search boards",
+    });
+    fireEvent.change(search, { target: { value: "sharding" } });
+
+    expect(screen.queryByRole("button", { name: "Board 1" })).toBeNull();
+    const matchedButton = screen.getByRole("button", { name: "System Design" });
+    expect(matchedButton.querySelector(".board-match mark")?.textContent).toBe(
+      "sharding",
+    );
+
+    fireEvent.click(matchedButton);
+    await expectScene(textEl.id);
+  });
+
+  it("preserves tags on rename and duplicate, reads legacy boards without tags, and syncs cross-tab tags and search text", async () => {
+    localStorage.setItem(
+      STORAGE_KEYS.BOARDS,
+      JSON.stringify([{ id: DEFAULT_BOARD_ID, name: "Legacy" }]),
+    );
+    expect(readBoards(localStorage)).toEqual([
+      { id: DEFAULT_BOARD_ID, name: "Legacy" },
+    ]);
+
+    const created = applyBoardAction(localStorage, DEFAULT_BOARD_ID, {
+      type: "create",
+      name: "Notes",
+      tags: ["#Work", "work", "  ##Design  "],
+    })!;
+    expect(created.boards[1].tags).toEqual(["Work", "Design"]);
+
+    const renamed = applyBoardAction(localStorage, created.activeId, {
+      type: "rename",
+      id: created.activeId,
+      name: "Renamed Notes",
+    })!;
+    expect(renamed.boards[1].tags).toEqual(["Work", "Design"]);
+
+    const duplicated = applyBoardAction(localStorage, created.activeId, {
+      type: "duplicate",
+      id: created.activeId,
+      name: "Copy of Notes",
+    })!;
+    expect(duplicated.boards[2].tags).toEqual(["Work", "Design"]);
+
+    const updated = applyBoardAction(localStorage, duplicated.activeId, {
+      type: "setTags",
+      id: duplicated.activeId,
+      tags: ["#Archive"],
+    })!;
+    expect(updated.boards[2].tags).toEqual(["Archive"]);
+
+    sessionStorage.setItem(STORAGE_KEYS.ACTIVE_BOARD, DEFAULT_BOARD_ID);
+    await render(<ExcalidrawApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Boards" }));
+
+    const targetId = created.activeId;
+    applyBoardAction(localStorage, targetId, {
+      type: "setTags",
+      id: targetId,
+      tags: ["SyncedTag"],
+    });
+    writeBoardSearchText(localStorage, targetId, "Cross tab indexed phrase");
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: STORAGE_KEYS.BOARDS }),
+      );
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: boardKey(STORAGE_KEYS.BOARD_SEARCH_TEXT, targetId),
+        }),
+      );
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Filter by tag SyncedTag" }),
+    ).toBeVisible();
+    const search = screen.getByRole("searchbox", { name: "Search boards" });
+    fireEvent.change(search, { target: { value: "indexed phrase" } });
+    expect(
+      screen
+        .getByRole("button", { name: "Renamed Notes" })
+        .querySelector(".board-match"),
+    ).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: "" } });
+    const renamedRow = screen
+      .getByRole("button", { name: "Renamed Notes" })
+      .closest("li")!;
+    fireEvent.click(
+      within(renamedRow).getByRole("button", { name: "Add tag" }),
+    );
+    const inlineInput = within(renamedRow).getByRole("textbox", {
+      name: "Add tag",
+    });
+    fireEvent.change(inlineInput, { target: { value: "#slides" } });
+    fireEvent.keyDown(inlineInput, { key: "Enter" });
+    expect(
+      readBoards(localStorage).find((board) => board.id === targetId)?.tags,
+    ).toEqual(["SyncedTag", "slides"]);
+    expect(within(renamedRow).getByText("#slides")).toBeVisible();
+
+    fireEvent.keyDown(inlineInput, { key: "Escape" });
+    expect(
+      within(renamedRow).queryByRole("textbox", { name: "Add tag" }),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(renamedRow).getByRole("button", { name: "Remove tag slides" }),
+    );
+    expect(
+      readBoards(localStorage).find((board) => board.id === targetId)?.tags,
+    ).toEqual(["SyncedTag"]);
+    expect(within(renamedRow).queryByText("#slides")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Filter by tag slides" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Filter by tag SyncedTag" }),
+    ).toBeVisible();
   });
 });

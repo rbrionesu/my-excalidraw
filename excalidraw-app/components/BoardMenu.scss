@@ -15,7 +15,7 @@
     position: absolute;
     top: calc(100% + 0.5rem);
     inset-inline-start: 0;
-    width: min(19rem, calc(100vw - 4.5rem));
+    width: min(21rem, calc(100vw - 4.5rem));
     font: 0.875rem/1.4 var(--ui-font);
     color: var(--color-on-surface);
 
@@ -29,6 +29,41 @@
       gap: 0.5rem;
       padding-bottom: 0.5rem;
       border-bottom: 1px solid var(--dialog-border-color);
+    }
+
+    .board-tag-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3125rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--dialog-border-color);
+      max-height: 4.75rem;
+      overflow-y: auto;
+    }
+
+    .board-tag-filter {
+      appearance: none;
+      border: 1px solid var(--dialog-border-color);
+      border-radius: 999px;
+      padding: 0.125rem 0.5rem;
+      background: var(--color-surface-mid);
+      color: var(--color-on-surface);
+      font: 500 0.75rem/1.4 var(--ui-font);
+      cursor: pointer;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      &:hover {
+        background: var(--color-surface-high);
+      }
+
+      &[aria-pressed="true"] {
+        background: var(--color-primary-light);
+        border-color: var(--color-primary);
+        color: var(--color-on-primary-container);
+      }
     }
 
     .board-new,
@@ -98,8 +133,7 @@
 
       li {
         display: flex;
-        align-items: center;
-        padding-inline-end: 0.125rem;
+        flex-direction: column;
         border-radius: var(--border-radius-lg);
         &:hover {
           background: var(--button-hover-bg);
@@ -110,6 +144,7 @@
           font-weight: 600;
         }
         &.board-empty {
+          align-items: center;
           justify-content: center;
           padding: 1.5rem 0;
           opacity: 0.65;
@@ -118,19 +153,26 @@
       }
     }
 
+    .board-item-main {
+      display: flex;
+      align-items: center;
+      padding-inline-end: 0.125rem;
+      min-width: 0;
+    }
+
     .board-select {
       display: flex;
       align-items: center;
       min-width: 0;
       flex: 1;
-      padding: 0.5rem;
+      padding: 0.5rem 0.5rem 0.375rem;
       gap: 0.625rem;
       cursor: pointer;
       text-align: start;
       background: none;
       color: inherit;
       border: 0;
-      border-radius: inherit;
+      border-radius: var(--border-radius-lg);
       font: inherit;
 
       > svg {
@@ -141,12 +183,275 @@
       }
     }
 
+    .board-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1875rem;
+      min-width: 0;
+      flex: 1;
+    }
+
     .board-name {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       overflow: hidden;
       overflow-wrap: anywhere;
+    }
+
+    .board-card-tags {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      padding: 0 0.5rem 0.4375rem;
+      min-width: 0;
+    }
+
+    .board-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+
+    .board-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.1875rem;
+      max-width: 8rem;
+      padding: 0 0.375rem;
+      padding-inline-end: 0.1875rem;
+      border-radius: 999px;
+      background: var(--color-surface-mid);
+      color: var(--color-on-surface);
+      font: 500 0.6875rem/1.45 var(--ui-font);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      &:hover .board-tag__remove {
+        opacity: 1;
+      }
+    }
+
+    .board-tag--editable {
+      max-width: 100%;
+    }
+
+    .board-tag--overflow {
+      appearance: none;
+      border: 0;
+      padding: 0 0.375rem;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--color-surface-high);
+      }
+    }
+
+    .board-tag__remove {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 0.9375rem;
+      height: 0.9375rem;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: inherit;
+      font: 600 0.75rem/1 var(--ui-font);
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.55;
+
+      &:hover,
+      &:focus-visible {
+        opacity: 1;
+        background: var(--color-surface-high);
+      }
+    }
+
+    .board-tag-add {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.125rem;
+      height: 1.125rem;
+      padding: 0 0.3125rem;
+      border: 1px dashed var(--dialog-border-color);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--color-on-surface);
+      font: 500 0.6875rem/1 var(--ui-font);
+      cursor: pointer;
+      opacity: 0.75;
+
+      svg {
+        width: 0.6875rem;
+        height: 0.6875rem;
+      }
+
+      &:hover,
+      &:focus-visible {
+        opacity: 1;
+        background: var(--color-surface-mid);
+        border-color: var(--color-primary);
+        border-style: solid;
+      }
+    }
+
+    .board-tag-add--empty {
+      opacity: 0.45;
+    }
+
+    .board-list li:hover .board-tag-add--empty,
+    .board-list li:focus-within .board-tag-add--empty {
+      opacity: 0.85;
+    }
+
+    .board-inline-tag-editor {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      height: 1.625rem;
+      padding: 0 0.25rem 0 0.4375rem;
+      border-radius: var(--border-radius-md);
+      border: 1px solid var(--color-primary);
+      background: var(--color-surface-lowest);
+      color: var(--color-on-surface);
+      box-shadow: 0 0 0 1px var(--color-primary);
+
+      input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: inherit;
+        font: 400 0.75rem/1.3 var(--ui-font);
+
+        &::placeholder {
+          color: inherit;
+          opacity: 0.6;
+        }
+      }
+    }
+
+    .board-inline-tag-editor__prefix {
+      font: 600 0.75rem/1 var(--ui-font);
+      opacity: 0.65;
+      flex-shrink: 0;
+    }
+
+    .board-inline-tag-editor__confirm {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      padding: 0;
+      border: 0;
+      border-radius: var(--border-radius-sm);
+      background: var(--color-primary-light);
+      color: var(--color-on-primary-container);
+      cursor: pointer;
+      flex-shrink: 0;
+
+      svg {
+        width: 0.75rem;
+        height: 0.75rem;
+      }
+
+      &:hover {
+        background: var(--color-primary-light-darker);
+      }
+    }
+
+    .board-inline-tag-suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
+    .board-inline-tag-suggestion {
+      appearance: none;
+      border: 1px solid var(--dialog-border-color);
+      border-radius: 999px;
+      padding: 0.0625rem 0.4375rem;
+      background: var(--color-surface-lowest);
+      color: var(--color-on-surface);
+      font: 500 0.6875rem/1.4 var(--ui-font);
+      cursor: pointer;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--color-surface-high);
+        border-color: var(--color-primary);
+      }
+    }
+
+    .board-current .board-tag {
+      background: var(--color-surface-lowest);
+    }
+
+    .board-current .board-tag--overflow {
+      &:hover,
+      &:focus-visible {
+        background: var(--color-surface-high);
+      }
+    }
+
+    .board-current .board-tag-add {
+      border-color: var(--color-on-primary-container);
+      color: var(--color-on-primary-container);
+
+      &:hover,
+      &:focus-visible {
+        background: var(--color-surface-lowest);
+        color: var(--color-on-surface);
+        border-color: var(--color-primary);
+      }
+    }
+
+    .board-match {
+      display: block;
+      font: 400 0.75rem/1.35 var(--ui-font);
+      opacity: 0.82;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      mark {
+        background: var(--color-primary-light);
+        color: var(--color-on-primary-container);
+        border-radius: 0.1875rem;
+        padding: 0 0.125rem;
+        font-weight: 600;
+      }
+    }
+
+    .board-current .board-match mark {
+      background: var(--color-surface-lowest);
+      color: var(--color-primary);
     }
 
     .board-thumbnail {
@@ -203,6 +508,158 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
     overflow-wrap: anywhere;
+  }
+
+  .board-tags-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .board-tags-field__label {
+    font: 600 0.875rem/1.25 var(--ui-font);
+    color: var(--color-on-surface);
+  }
+
+  .board-tags-field__box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.5rem;
+    border-radius: var(--border-radius-lg);
+    border: 1px solid var(--dialog-border-color);
+    background: var(--color-surface-lowest);
+    cursor: text;
+
+    &:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 1px var(--color-primary);
+    }
+  }
+
+  .board-tags-field__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .board-tags-field__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: var(--color-primary-light);
+    color: var(--color-on-primary-container);
+    font: 500 0.75rem/1.4 var(--ui-font);
+    max-width: 100%;
+
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .board-tags-field__remove {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: 600 0.875rem/1 var(--ui-font);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-primary-light-darker);
+    }
+  }
+
+  .board-tags-field__input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--color-on-surface);
+      font: 0.875rem/1.4 var(--ui-font);
+      padding: 0.125rem 0;
+
+      &::placeholder {
+        color: var(--color-on-surface);
+        opacity: 0.6;
+      }
+    }
+  }
+
+  .board-tags-field__add {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: var(--color-primary-light);
+    color: var(--color-on-primary-container);
+    cursor: pointer;
+    flex-shrink: 0;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+
+    &:hover {
+      background: var(--color-primary-light-darker);
+    }
+  }
+
+  .board-tags-field__suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .board-tags-field__suggestions-label {
+    font: 500 0.75rem/1.3 var(--ui-font);
+    color: var(--color-on-surface);
+    opacity: 0.7;
+  }
+
+  .board-tags-field__suggestion-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3125rem;
+  }
+
+  .board-tags-field__suggestion {
+    appearance: none;
+    border: 1px solid var(--dialog-border-color);
+    border-radius: 999px;
+    padding: 0.125rem 0.5rem;
+    background: var(--color-surface-mid);
+    color: var(--color-on-surface);
+    font: 500 0.75rem/1.4 var(--ui-font);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-high);
+      border-color: var(--color-primary);
+    }
   }
 
   .board-menu-actions {
